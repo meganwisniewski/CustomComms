@@ -25,3 +25,5 @@ git checkout --quiet "$BRANCH"
 git pull --ff-only --quiet origin "$BRANCH"
 docker compose up -d --build
 echo "$(date -Is) deploy done"
+
+# auto-deploy pipeline test: 2026-12-02T20:44Z
