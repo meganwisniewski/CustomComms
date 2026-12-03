@@ -95,6 +95,18 @@ describe("hubThreadToMessages", () => {
     expect(out[0].reactions).toEqual(["❤️", "‼️"]);
   });
 
+  it("maps attachments to same-origin urls", () => {
+    const out = hubThreadToMessages([
+      msg({
+        guid: "m1", text: "pic", date: 100, has_attachments: true,
+        attachments: [{ guid: "att-1", mime: "image/jpeg", name: "IMG.jpg" }],
+      }),
+    ]);
+    expect(out[0].attachments).toEqual([
+      { url: "/attachments/att-1", mime: "image/jpeg", name: "IMG.jpg" },
+    ]);
+  });
+
   it("removes a tapback when a 3000-range removal arrives", () => {
     const out = hubThreadToMessages([
       msg({ guid: "base", text: "hi", date: 100 }),

@@ -1,6 +1,6 @@
 /** Map hub wire shapes into the client's Contact/Message models. */
 import type { Contact, Lane, LastWho, Message } from "../types";
-import type { HubConversation, HubMessage } from "./hub";
+import { attachmentUrl, type HubConversation, type HubMessage } from "./hub";
 
 const DAY = 86_400_000;
 
@@ -98,6 +98,10 @@ export function hubThreadToMessages(msgs: HubMessage[]): Message[] {
       continue;
     }
     const msg: Message = { guid: m.guid, from: m.from_me ? "me" : "them", text: m.text, time: dayLabel(m.date) };
+    const atts = (m.attachments ?? []).filter((a) => a.guid);
+    if (atts.length) {
+      msg.attachments = atts.map((a) => ({ url: attachmentUrl(a.guid), mime: a.mime, name: a.name }));
+    }
     out.push(msg);
     byGuid.set(m.guid, msg);
   }

@@ -81,6 +81,15 @@ def _resolve_name(identifier: str | None, participants: list | None,
 
 def clean_message(m: dict) -> dict:
     handle = m.get("handle")
+    atts = [
+        {
+            "guid": a.get("guid"),
+            "mime": a.get("mimeType") or "",
+            "name": a.get("transferName") or "",
+        }
+        for a in (m.get("attachments") or [])
+        if a.get("guid")
+    ]
     return {
         "guid": m.get("guid"),
         "text": m.get("text") or "",
@@ -93,7 +102,8 @@ def clean_message(m: dict) -> dict:
         "effect": m.get("expressiveSendStyleId"),
         "reaction_to": m.get("associatedMessageGuid"),   # set when this is a tapback
         "reaction_type": m.get("associatedMessageType"),
-        "has_attachments": bool(m.get("attachments")),
+        "has_attachments": bool(atts),
+        "attachments": atts,
     }
 
 
@@ -103,8 +113,11 @@ def clean_conversation(chat: dict, cmap: dict[str, str]) -> dict:
     last_clean = None
     if last:
         lc = clean_message(last)
+        # A photo/file with no caption has empty text — show a placeholder so the
+        # conversation list isn't blank for it.
+        text = lc["text"] or ("📎 Attachment" if lc["has_attachments"] else "")
         last_clean = {
-            "text": lc["text"],
+            "text": text,
             "from_me": lc["from_me"],
             "date": lc["date"],
             "is_reaction": lc["reaction_type"] is not None,

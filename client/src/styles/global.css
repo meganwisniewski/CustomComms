@@ -127,6 +127,14 @@ img { max-width: 100%; }
 .bub.me .tapbacks { left: -10px; }
 .bub.them .tapbacks { right: -10px; }
 
+/* attachments in a bubble */
+.att { display: block; margin-top: 6px; }
+.att:first-child { margin-top: 0; }
+.att-img { display: block; max-width: 240px; max-height: 320px; width: auto; height: auto; border-radius: 12px; }
+.att-vid { display: block; max-width: 240px; max-height: 320px; border-radius: 12px; }
+.att-file { display: inline-block; padding: 7px 11px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border); color: var(--fg); font-size: 13px; text-decoration: none; }
+.att-file:hover { border-color: var(--accent); }
+
 /* tap a bubble to react or reply */
 .bub.actionable { cursor: pointer; }
 .msgactions { display: flex; flex-wrap: wrap; gap: 4px; margin: 1px 2px 4px; max-width: 78%; }

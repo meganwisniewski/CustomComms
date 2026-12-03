@@ -204,9 +204,20 @@ class IMessageChannel(Channel):
         enc = urllib.parse.quote(chat_guid, safe="")
         data = await self._get(
             f"/api/v1/chat/{enc}/message",
-            {"limit": limit, "offset": offset, "with": "handle", "sort": "DESC"},
+            {"limit": limit, "offset": offset, "with": "attachment,handle", "sort": "DESC"},
         )
         return data or []
+
+    async def download_attachment(self, guid: str) -> tuple[bytes, str]:
+        """Fetch an attachment's bytes (+ content-type) from BlueBubbles so the
+        hub can serve media same-origin to the client, keeping the password server-side."""
+        enc = urllib.parse.quote(guid, safe="")
+        async with httpx.AsyncClient(timeout=60.0) as client:
+            resp = await client.get(
+                f"{self.base_url}/api/v1/attachment/{enc}/download", params=self._params()
+            )
+        resp.raise_for_status()
+        return resp.content, resp.headers.get("content-type", "application/octet-stream")
 
     async def list_contacts(self) -> list[dict]:
         return await self._get("/api/v1/contact") or []

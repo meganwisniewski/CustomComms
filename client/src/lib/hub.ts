@@ -58,6 +58,12 @@ export interface HubMessage {
   reaction_to: string | null;
   reaction_type: string | number | null;
   has_attachments: boolean;
+  attachments?: { guid: string; mime: string; name: string }[];
+}
+
+/** Same-origin URL to an iMessage attachment's bytes (served by the hub proxy). */
+export function attachmentUrl(guid: string): string {
+  return `${BASE}/attachments/${encodeURIComponent(guid)}`;
 }
 
 export interface HubContact {

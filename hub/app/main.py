@@ -181,10 +181,12 @@ async def conversations(limit: int = 50, include_filtered: bool = False,
     window, drops filtered/archived, sorts by recency, and returns the top N.
     """
     ch = _imessage()
-    limit = max(1, min(limit, 200))
+    limit = max(1, min(limit, 500))
     # BlueBubbles' own "lastmessage" sort is unreliable, so fetch a wide window
-    # and sort locally by recency regardless of the requested limit.
-    fetch_n = 200
+    # and sort locally by recency regardless of the requested limit. The window is
+    # wide so that real conversations aren't crowded out by recent SMS spam before
+    # filtering.
+    fetch_n = 500
     try:
         chats = await ch.list_chats(limit=fetch_n, offset=0)
         cmap = await contacts_map(ch)
@@ -272,6 +274,20 @@ async def suggest_reply(guid: str, steer: str | None = None) -> SuggestResponse:
     except httpx.HTTPError as exc:
         raise HTTPException(status_code=502, detail=f"claude api request failed: {exc}")
     return SuggestResponse(suggestions=suggestions)
+
+
+@app.get("/attachments/{guid:path}")
+async def attachment(guid: str) -> Response:
+    """Proxy an iMessage attachment's bytes so the client can show media
+    same-origin (keeps the BlueBubbles password server-side). Unauthenticated so
+    <img>/<video> can load it; the hub is only reachable over Tailscale anyway."""
+    ch = _imessage()
+    try:
+        content, ctype = await ch.download_attachment(guid)
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=502, detail=f"attachment fetch failed: {exc}")
+    return Response(content=content, media_type=ctype,
+                    headers={"Cache-Control": "public, max-age=86400"})
 
 
 @app.get("/contacts")

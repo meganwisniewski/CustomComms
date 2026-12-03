@@ -153,7 +153,7 @@ export const useStore = create<AppState>()(
       loadData: async () => {
         set((s) => ({ status: s.contacts.length ? s.status : "loading" }));
         try {
-          const convs = await hub.conversations(40);
+          const convs = await hub.conversations(200);
           // One row per person (collapses an iMessage + SMS chat for the same
           // contact); conversations arrive newest-first, so the most recent wins.
           const next = dedupeContacts(convs.map(convToContact));

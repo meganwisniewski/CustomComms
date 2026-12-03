@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState, type MouseEvent } from "react";
 import { useStore } from "../store/useStore";
 import { lastLine } from "../lib/format";
 import { htmlToMarkdown, isBlank } from "../lib/richtext";
@@ -179,6 +179,22 @@ export function ConversationPanel() {
                   title={canAct ? "Tap to react or reply" : undefined}
                 >
                   {m.text}
+                  {m.attachments?.map((a, j) => {
+                    const stop = (e: MouseEvent) => e.stopPropagation(); // don't toggle the tapback menu
+                    if (a.mime.startsWith("image/"))
+                      return (
+                        <a key={j} className="att" href={a.url} target="_blank" rel="noreferrer" onClick={stop}>
+                          <img className="att-img" src={a.url} alt={a.name || "image"} loading="lazy" />
+                        </a>
+                      );
+                    if (a.mime.startsWith("video/"))
+                      return <video key={j} className="att att-vid" src={a.url} controls preload="metadata" onClick={stop} />;
+                    return (
+                      <a key={j} className="att att-file" href={a.url} target="_blank" rel="noreferrer" onClick={stop}>
+                        📎 {a.name || "File"}
+                      </a>
+                    );
+                  })}
                   {m.reactions?.length ? <span className="tapbacks">{m.reactions.join("")}</span> : null}
                 </div>
                 {menuFor === m.guid && canAct && (
