@@ -291,8 +291,11 @@ class IMessageChannel(Channel):
         if data.get("isFromMe"):
             return None
         handle = (data.get("handle") or {}).get("address")
+        chats = data.get("chats") or []
+        chat_guid = chats[0].get("guid") if chats and isinstance(chats[0], dict) else None
         return InboundMessage(
             peer=handle,
             body=data.get("text") or "",
             provider_id=data.get("guid"),
+            chat_guid=chat_guid,
         )

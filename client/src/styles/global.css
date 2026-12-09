@@ -159,6 +159,13 @@ img { max-width: 100%; }
 .ncactions button { padding: 9px 16px; border-radius: 10px; border: 1px solid var(--border); background: transparent; color: var(--fg); font: inherit; font-weight: 600; cursor: pointer; }
 .ncactions button.pri { background: var(--accent); color: var(--accent-fg); border-color: transparent; }
 .ncactions button:disabled { opacity: .5; cursor: default; }
+.ncrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; font-size: 14px; }
+.ncrow input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent); }
+.nchint { font-size: 12px; color: var(--muted); margin-top: 8px; }
+.ncquiet { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+.ncquiet .nclabel { margin-top: 0; }
+.ncquiet .ncinput { width: auto; flex: 1; min-width: 120px; }
+.pheadbtns { display: flex; gap: 6px; align-items: center; }
 
 /* tap a bubble to react or reply */
 .bub.actionable { cursor: pointer; }

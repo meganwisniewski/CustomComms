@@ -14,6 +14,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from contextlib import asynccontextmanager
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import httpx
@@ -33,6 +34,7 @@ from .schemas import (
     HealthResponse,
     MessageRecord,
     NewChatRequest,
+    NotifyPrefs,
     Person,
     PersonCreate,
     PersonUpdate,
@@ -61,6 +63,43 @@ async def worker_loop() -> None:
         await asyncio.sleep(settings.hub_poll_interval_seconds)
 
 
+def _notify_prefs() -> NotifyPrefs:
+    return NotifyPrefs(**(db.get_setting("notify_prefs") or {}))
+
+
+def _hm(s: str | None) -> int | None:
+    """"HH:MM" -> minutes since midnight, or None."""
+    try:
+        h, m = (s or "").split(":")
+        return int(h) * 60 + int(m)
+    except (ValueError, AttributeError):
+        return None
+
+
+def _should_notify(chat_guid: str | None) -> bool:
+    """Apply the user's notification preferences: master switch, which people,
+    and active hours."""
+    p = _notify_prefs()
+    if not p.enabled:
+        return False
+    # People filter.
+    if p.people_mode == "selected":
+        if not chat_guid or chat_guid not in p.allowed:
+            return False
+    elif chat_guid and chat_guid in p.muted:
+        return False
+    # Active-hours filter: when set, only notify inside [active_start, active_end).
+    if p.hours_mode == "window":
+        start, end = _hm(p.active_start), _hm(p.active_end)
+        if start is not None and end is not None and start != end:
+            local = datetime.now(timezone.utc) + timedelta(minutes=p.tz_offset_minutes)
+            cur = local.hour * 60 + local.minute
+            active = (start <= cur < end) if start < end else (cur >= start or cur < end)
+            if not active:
+                return False
+    return True
+
+
 def _notify(body: str, title: str | None = None) -> None:
     """Queue a push notification to the configured ntfy topic (no-op if unset)."""
     topic = settings.ntfy_topic.strip()
@@ -81,10 +120,11 @@ async def bridge_monitor_loop() -> None:
     while True:
         try:
             ok = (await ch.health()) == "ok"
-            if prev_ok is True and not ok:
-                _notify("⚠️ iMessage bridge is offline — messages will send when it's back.", title="CustomComms")
-            elif prev_ok is False and ok:
-                _notify("✅ iMessage bridge is back online.", title="CustomComms")
+            if _notify_prefs().enabled:
+                if prev_ok is True and not ok:
+                    _notify("⚠️ iMessage bridge is offline — messages will send when it's back.", title="CustomComms")
+                elif prev_ok is False and ok:
+                    _notify("✅ iMessage bridge is back online.", title="CustomComms")
             prev_ok = ok
         except asyncio.CancelledError:
             raise
@@ -148,6 +188,17 @@ async def health() -> HealthResponse:
     channels = {name: await ch.health() for name, ch in registry.all().items()}
     queued = len(db.recent(limit=10_000, status="queued"))
     return HealthResponse(status="ok", channels=channels, queued=queued)
+
+
+@app.get("/notify/prefs", response_model=NotifyPrefs)
+async def get_notify_prefs() -> NotifyPrefs:
+    return _notify_prefs()
+
+
+@app.put("/notify/prefs", response_model=NotifyPrefs, dependencies=[Depends(require_token)])
+async def set_notify_prefs(prefs: NotifyPrefs) -> NotifyPrefs:
+    db.set_setting("notify_prefs", prefs.model_dump())
+    return prefs
 
 
 @app.get("/channels", response_model=list[ChannelInfo])
@@ -457,8 +508,9 @@ async def inbound_webhook(
         body=inbound.body,
         provider_id=inbound.provider_id,
     )
-    # Push a notification for an inbound iMessage (no-op unless ntfy_topic is set).
-    if settings.notify_on_inbound and channel_name == "imessage":
+    # Push a notification for an inbound iMessage (no-op unless ntfy_topic is set),
+    # subject to the user's notification preferences (off / quiet hours / muted chat).
+    if settings.notify_on_inbound and channel_name == "imessage" and _should_notify(inbound.chat_guid):
         name = inbound.peer or "Someone"
         try:
             cmap = await contacts_map(channel)

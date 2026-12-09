@@ -54,6 +54,11 @@ CREATE TABLE IF NOT EXISTS people (
     created_at   TEXT NOT NULL,
     updated_at   TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS settings (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL              -- JSON blob
+);
 """
 
 # Columns added after the original schema shipped; applied to existing DBs on init.
@@ -86,6 +91,28 @@ def _c() -> sqlite3.Connection:
     if _conn is None:
         raise RuntimeError("db.init() must be called before use")
     return _conn
+
+
+def get_setting(key: str, default: Any = None) -> Any:
+    """Read a JSON setting value (or default if unset)."""
+    with _lock:
+        row = _c().execute("SELECT value FROM settings WHERE key = ?", (key,)).fetchone()
+    if row is None:
+        return default
+    try:
+        return json.loads(row["value"])
+    except (ValueError, TypeError):
+        return default
+
+
+def set_setting(key: str, value: Any) -> None:
+    with _lock:
+        _c().execute(
+            "INSERT INTO settings(key, value) VALUES(?, ?) "
+            "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            (key, json.dumps(value)),
+        )
+        _c().commit()
 
 
 def _now() -> datetime:

@@ -2,6 +2,7 @@ import { Fragment, useEffect, useRef, useState, type ChangeEvent, type MouseEven
 import { useStore } from "../store/useStore";
 import { lastLine } from "../lib/format";
 import { htmlToMarkdown, isBlank } from "../lib/richtext";
+import { chatNotifies } from "../lib/hub";
 import { Avatar } from "./Avatar";
 
 // The six iMessage tapbacks, in the order iOS shows them.
@@ -34,6 +35,8 @@ export function ConversationPanel() {
   const reactTo = useStore((s) => s.reactTo);
   const pendingDraft = useStore((s) => s.pendingDraft);
   const setPendingDraft = useStore((s) => s.setPendingDraft);
+  const notifyPrefs = useStore((s) => s.notifyPrefs);
+  const toggleChatNotify = useStore((s) => s.toggleChatNotify);
   const close = () => openContact(null);
 
   // Which bubble's tapback/reply menu is open (by message guid).
@@ -99,6 +102,7 @@ export function ConversationPanel() {
   if (!id || !contact) return null;
   const c = contact;
   const ll = lastLine(c);
+  const notifies = chatNotifies(c.id, notifyPrefs);
 
   const send = () => {
     const el = editorRef.current;
@@ -168,6 +172,14 @@ export function ConversationPanel() {
             </div>
           </div>
           <div className="pheadbtns">
+            <button
+              className="closex"
+              onClick={() => toggleChatNotify(c.id)}
+              aria-label={notifies ? "Mute notifications" : "Turn on notifications"}
+              title={notifies ? "Notifying — tap to mute this chat" : "Not notifying — tap to turn on"}
+            >
+              {notifies ? "🔔" : "🔕"}
+            </button>
             <button className="closex" onClick={close} aria-label="Close">
               ✕
             </button>

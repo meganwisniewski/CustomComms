@@ -9,6 +9,7 @@ import { FocusView } from "./components/views/FocusView";
 import { LanesView } from "./components/views/LanesView";
 import { ConversationPanel } from "./components/ConversationPanel";
 import { NewConversation } from "./components/NewConversation";
+import { NotificationSettings } from "./components/NotificationSettings";
 import type { ViewId } from "./types";
 
 const VIEWS: Record<ViewId, FC> = {
@@ -24,6 +25,7 @@ export function App() {
   const view = useStore((s) => s.view);
   const loadData = useStore((s) => s.loadData);
   const loadHealth = useStore((s) => s.loadHealth);
+  const loadNotifyPrefs = useStore((s) => s.loadNotifyPrefs);
   const bridgeOk = useStore((s) => s.bridgeOk);
   const status = useStore((s) => s.status);
   const error = useStore((s) => s.error);
@@ -51,6 +53,10 @@ export function App() {
     const iv = setInterval(loadHealth, 30000);
     return () => clearInterval(iv);
   }, [loadHealth]);
+
+  useEffect(() => {
+    loadNotifyPrefs();
+  }, [loadNotifyPrefs]);
 
   const ViewComp = VIEWS[view];
 
@@ -81,6 +87,7 @@ export function App() {
       <div className="overlay-root">
         <ConversationPanel />
         <NewConversation />
+        <NotificationSettings />
       </div>
     </>
   );

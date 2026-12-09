@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { CirclePos, Contact, Group, Message, PersonMeta, Ring, ViewId } from "../types";
-import { hub } from "../lib/hub";
+import { hub, type NotifyPrefs } from "../lib/hub";
 import { convToContact, dedupeContacts, emojiForReaction, hubThreadToMessages, mergePendingSends } from "../lib/adapt";
 import { addGroup as addGroupFn, normalizeBoard, removeGroup as removeGroupFn } from "../lib/board";
 import { turnMarker } from "../lib/turn";
@@ -36,6 +36,9 @@ interface AppState {
   pendingDraft: string | null;
   // Whether the "new conversation" composer is open.
   composing: boolean;
+  // Notification preferences (hub-side; the hub consults them when pushing).
+  notifyPrefs: NotifyPrefs | null;
+  notifOpen: boolean; // notification-settings modal open?
 
   setView: (v: ViewId) => void;
   toggleTheme: () => void;
@@ -44,6 +47,10 @@ interface AppState {
   openWithDraft: (id: string, text: string) => void;
   setPendingDraft: (text: string | null) => void;
   setComposing: (v: boolean) => void;
+  setNotifOpen: (v: boolean) => void;
+  loadNotifyPrefs: () => Promise<void>;
+  saveNotifyPrefs: (patch: Partial<NotifyPrefs>) => Promise<void>;
+  toggleChatNotify: (guid: string) => Promise<void>;
 
   setAvatar: (id: string, emoji: string) => void;
   setCirclePos: (id: string, pos: CirclePos) => void;
@@ -100,6 +107,8 @@ export const useStore = create<AppState>()(
       activeContactId: null,
       pendingDraft: null,
       composing: false,
+      notifyPrefs: null,
+      notifOpen: false,
       avatarOverrides: {},
       circlePos: {},
       board: null,
@@ -124,6 +133,44 @@ export const useStore = create<AppState>()(
       openWithDraft: (id, text) => set({ activeContactId: id, pendingDraft: text }),
       setPendingDraft: (text) => set({ pendingDraft: text }),
       setComposing: (v) => set({ composing: v }),
+      setNotifOpen: (v) => set({ notifOpen: v }),
+      loadNotifyPrefs: async () => {
+        try {
+          set({ notifyPrefs: await hub.notifyPrefs() });
+        } catch {
+          /* leave null; UI falls back to defaults */
+        }
+      },
+      saveNotifyPrefs: async (patch) => {
+        const cur: NotifyPrefs = get().notifyPrefs ?? {
+          enabled: true, hours_mode: "always", active_start: null, active_end: null,
+          people_mode: "all", allowed: [], muted: [], tz_offset_minutes: 0,
+        };
+        // Always stamp the client's current UTC offset so active hours are local.
+        const next: NotifyPrefs = { ...cur, ...patch, tz_offset_minutes: -new Date().getTimezoneOffset() };
+        set({ notifyPrefs: next }); // optimistic
+        try {
+          set({ notifyPrefs: await hub.setNotifyPrefs(next) });
+        } catch {
+          /* keep optimistic; a later load reconciles */
+        }
+      },
+      // Toggle whether a chat notifies, honoring the current people mode:
+      // "all" flips its mute membership; "selected" flips its allow membership.
+      toggleChatNotify: async (guid) => {
+        const p = get().notifyPrefs;
+        if (!p || p.people_mode !== "selected") {
+          const muted = p?.muted ?? [];
+          await get().saveNotifyPrefs({
+            muted: muted.includes(guid) ? muted.filter((g) => g !== guid) : [...muted, guid],
+          });
+        } else {
+          const allowed = p.allowed;
+          await get().saveNotifyPrefs({
+            allowed: allowed.includes(guid) ? allowed.filter((g) => g !== guid) : [...allowed, guid],
+          });
+        }
+      },
 
       setAvatar: (id, emoji) =>
         set((s) => ({ avatarOverrides: { ...s.avatarOverrides, [id]: emoji } })),

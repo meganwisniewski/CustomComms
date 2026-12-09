@@ -77,6 +77,19 @@ class SuggestResponse(BaseModel):
     suggestions: list[str] = []
 
 
+class NotifyPrefs(BaseModel):
+    enabled: bool = True                      # master switch for push notifications
+    # Hours: notify "always", or only within an active window (local time).
+    hours_mode: str = "always"               # "always" | "window"
+    active_start: str | None = None          # "HH:MM" local
+    active_end: str | None = None
+    # People: notify for "all" chats (minus `muted`), or "selected" chats only (`allowed`).
+    people_mode: str = "all"                 # "all" | "selected"
+    allowed: list[str] = []                  # chat GUIDs that notify, when people_mode="selected"
+    muted: list[str] = []                    # chat GUIDs that never notify, when people_mode="all"
+    tz_offset_minutes: int = 0               # minutes to add to UTC to get the user's local time
+
+
 class ChannelInfo(BaseModel):
     name: str
     configured: bool

@@ -32,6 +32,33 @@ async function postJSON<T>(path: string, body: unknown): Promise<T> {
   return r.json() as Promise<T>;
 }
 
+async function putJSON<T>(path: string, body: unknown): Promise<T> {
+  const r = await fetch(BASE + path, {
+    method: "PUT",
+    headers: authHeaders(true),
+    body: JSON.stringify(body),
+  });
+  if (!r.ok) throw new Error(`PUT ${path} -> HTTP ${r.status}: ${await r.text().catch(() => "")}`);
+  return r.json() as Promise<T>;
+}
+
+export interface NotifyPrefs {
+  enabled: boolean;
+  hours_mode: "always" | "window";
+  active_start: string | null;
+  active_end: string | null;
+  people_mode: "all" | "selected";
+  allowed: string[];
+  muted: string[];
+  tz_offset_minutes: number;
+}
+
+/** Would a given chat notify under these prefs' people rule? (ignores hours/enabled) */
+export function chatNotifies(guid: string, p: NotifyPrefs | null): boolean {
+  if (!p) return true;
+  return p.people_mode === "selected" ? p.allowed.includes(guid) : !p.muted.includes(guid);
+}
+
 export interface HubConversation {
   guid: string;
   name: string;
@@ -100,4 +127,6 @@ export const hub = {
   },
   newConversation: (address: string, message: string) =>
     postJSON<{ ok: boolean; guid?: string }>(`/conversations/new`, { address, message }),
+  notifyPrefs: () => getJSON<NotifyPrefs>(`/notify/prefs`),
+  setNotifyPrefs: (p: NotifyPrefs) => putJSON<NotifyPrefs>(`/notify/prefs`, p),
 };

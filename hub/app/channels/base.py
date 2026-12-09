@@ -22,6 +22,7 @@ class InboundMessage:
     peer: str | None
     body: str
     provider_id: str | None = None
+    chat_guid: str | None = None   # the conversation this arrived in (for per-chat mute)
 
 
 class Channel:

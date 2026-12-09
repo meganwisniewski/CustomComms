@@ -13,6 +13,7 @@ export function TopBar() {
   const toggleTheme = useStore((s) => s.toggleTheme);
   const theme = useStore((s) => s.theme);
   const setComposing = useStore((s) => s.setComposing);
+  const setNotifOpen = useStore((s) => s.setNotifOpen);
   const tm = THEME_META[theme ?? "synth"];
   return (
     <div className="topbar">
@@ -24,6 +25,9 @@ export function TopBar() {
       <div className="controls">
         <button className="btn" onClick={() => setComposing(true)} title="Start a new conversation">
           ✎ New
+        </button>
+        <button className="btn iconbtn" onClick={() => setNotifOpen(true)} aria-label="Notification settings" title="Notification settings">
+          🔔
         </button>
         <button className="btn" aria-pressed={calm} onClick={toggleCalm} title="Lower visual stimulation">
           ◖ Calm
