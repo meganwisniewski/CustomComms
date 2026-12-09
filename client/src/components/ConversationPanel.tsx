@@ -200,6 +200,10 @@ export function ConversationPanel() {
             return (
               <Fragment key={i}>
                 {showDiv && m.time && <div className="daydiv">{m.time}</div>}
+                {c.isGroup && m.from === "them" && m.sender &&
+                  (i === 0 || msgs[i - 1].from !== "them" || msgs[i - 1].sender !== m.sender) && (
+                    <div className="sender">{m.sender}</div>
+                  )}
                 <div
                   className={"bub " + side + (canAct ? " actionable" : "")}
                   onClick={() => canAct && setMenuFor((g) => (g === m.guid ? null : m.guid!))}

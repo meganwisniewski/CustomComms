@@ -23,6 +23,8 @@ export function App() {
   const calm = useStore((s) => s.calm);
   const view = useStore((s) => s.view);
   const loadData = useStore((s) => s.loadData);
+  const loadHealth = useStore((s) => s.loadHealth);
+  const bridgeOk = useStore((s) => s.bridgeOk);
   const status = useStore((s) => s.status);
   const error = useStore((s) => s.error);
 
@@ -43,12 +45,24 @@ export function App() {
     return () => clearInterval(iv);
   }, [loadData]);
 
+  // Watch the iMessage bridge so we can warn when it's offline.
+  useEffect(() => {
+    loadHealth();
+    const iv = setInterval(loadHealth, 30000);
+    return () => clearInterval(iv);
+  }, [loadHealth]);
+
   const ViewComp = VIEWS[view];
 
   return (
     <>
       <div className="app">
         <TopBar />
+        {bridgeOk === false && (
+          <div className="bridgebanner">
+            iMessage bridge is offline — messages you send will go out when it reconnects.
+          </div>
+        )}
         <ViewSwitcher />
         <div className="view">
           <ViewComp />

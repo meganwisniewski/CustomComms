@@ -28,6 +28,8 @@ interface AppState {
   contacts: Contact[];
   status: Status;
   error: string | null;
+  // iMessage bridge reachable? null = unknown (hub itself unreachable).
+  bridgeOk: boolean | null;
 
   // A draft to prefill the composer with when a conversation opens (e.g. a
   // suggested reply picked on the Focus tab). Consumed once, then cleared.
@@ -58,6 +60,7 @@ interface AppState {
   unmarkHandled: (id: string) => void;
 
   loadData: () => Promise<void>;
+  loadHealth: () => Promise<void>;
   loadThread: (id: string) => Promise<void>;
   sendMessage: (id: string, text: string, replyTo?: string, rich?: string) => Promise<void>;
   sendAttachment: (id: string, file: File) => Promise<void>;
@@ -106,6 +109,7 @@ export const useStore = create<AppState>()(
       contacts: [],
       status: "idle",
       error: null,
+      bridgeOk: null,
 
       setView: (v) => set({ view: v }),
       // Cycle Synthwave (null) -> light -> dark -> Synthwave.
@@ -193,6 +197,15 @@ export const useStore = create<AppState>()(
           });
         } catch (e) {
           set((s) => ({ status: s.contacts.length ? "ready" : "error", error: String(e) }));
+        }
+      },
+
+      loadHealth: async () => {
+        try {
+          const h = await hub.health();
+          set({ bridgeOk: (h.channels?.imessage ?? "") === "ok" });
+        } catch {
+          set({ bridgeOk: null }); // hub unreachable — the footer already surfaces that
         }
       },
 

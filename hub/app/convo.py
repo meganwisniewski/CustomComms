@@ -29,6 +29,13 @@ def _norm(addr: str | None) -> str:
     return digits[-10:] if len(digits) >= 10 else digits
 
 
+def resolve_handle(handle: str | None, cmap: dict[str, str]) -> str:
+    """A handle's contact name, or the handle itself if unknown."""
+    if not handle:
+        return ""
+    return cmap.get(_norm(handle)) or handle
+
+
 async def contacts_map(channel) -> dict[str, str]:
     """Return a cached {normalized handle -> name} map, refreshing on TTL.
 

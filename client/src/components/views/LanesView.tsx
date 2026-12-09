@@ -17,14 +17,25 @@ export function LanesView() {
   const handledTurn = useStore((s) => s.handledTurn);
   const markHandled = useStore((s) => s.markHandled);
   const [turnOnly, setTurnOnly] = useState(false);
+  const [query, setQuery] = useState("");
 
   const isTurn = (c: (typeof contacts)[number]) => needsTurn(c, handledTurn);
   const awaiting = useMemo(() => contacts.filter(isTurn).length, [contacts, handledTurn]);
+  const q = query.trim().toLowerCase();
+  const matches = (c: (typeof contacts)[number]) =>
+    !q || c.name.toLowerCase().includes(q) || c.snippet.toLowerCase().includes(q);
 
   return (
     <>
       <div className="subcap">Sorted by what it is — real people up top, noise tucked away.</div>
       <div className="lanetools">
+        <input
+          className="lanesearch"
+          type="search"
+          placeholder="Search people & messages…"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
         <button className="btn" aria-pressed={turnOnly} onClick={() => setTurnOnly((v) => !v)}>
           ↩ Your turn{awaiting ? ` · ${awaiting}` : ""}
         </button>
@@ -33,6 +44,7 @@ export function LanesView() {
         {LANES.map(([lane, title]) => {
           let items = contacts.filter((c) => c.lane === lane);
           if (turnOnly) items = items.filter(isTurn);
+          if (q) items = items.filter(matches);
           items = [...items].sort((a, b) => Number(isTurn(b)) - Number(isTurn(a)));
           if (!items.length) return null;
           return (
@@ -75,6 +87,7 @@ export function LanesView() {
         {turnOnly && awaiting === 0 && (
           <div className="subcap">You're all caught up — nothing's waiting on you.</div>
         )}
+        {q && !contacts.some(matches) && <div className="subcap">No matches for “{query}”.</div>}
       </div>
     </>
   );

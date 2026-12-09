@@ -26,6 +26,12 @@ class Settings(BaseSettings):
     # ntfy
     ntfy_url: str = "https://ntfy.sh"
     ntfy_token: str = ""
+    ntfy_topic: str = ""                      # topic for push notifications; empty = off
+
+    # Notifications / monitoring (all no-ops unless ntfy_topic is set)
+    notify_on_inbound: bool = True            # push when a new iMessage arrives
+    bridge_alerts: bool = True                # push when the iMessage bridge goes down / recovers
+    bridge_check_interval_seconds: float = 60.0
 
     @property
     def enabled_channels(self) -> list[str]:

@@ -59,6 +59,7 @@ export interface HubMessage {
   reaction_type: string | number | null;
   has_attachments: boolean;
   attachments?: { guid: string; mime: string; name: string }[];
+  sender?: string; // resolved name of an inbound message's sender (for groups)
 }
 
 /** Same-origin URL to an iMessage attachment's bytes (served by the hub proxy). */
@@ -74,6 +75,8 @@ export interface HubContact {
 }
 
 export const hub = {
+  health: () =>
+    getJSON<{ status: string; channels: Record<string, string>; queued: number }>(`/health`),
   conversations: (limit = 40) => getJSON<HubConversation[]>(`/conversations?limit=${limit}`),
   messages: (guid: string, limit = 50) =>
     getJSON<HubMessage[]>(`/conversations/${encodeURIComponent(guid)}/messages?limit=${limit}`),

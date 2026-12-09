@@ -24,7 +24,7 @@ from fastapi.staticfiles import StaticFiles
 from . import db, people as people_svc, suggest
 from .channels.registry import registry
 from .config import settings
-from .convo import clean_contact, clean_conversation, clean_message, contacts_map
+from .convo import clean_contact, clean_conversation, clean_message, contacts_map, resolve_handle
 from .delivery import deliver
 from .schemas import (
     ChannelInfo,
@@ -61,18 +61,52 @@ async def worker_loop() -> None:
         await asyncio.sleep(settings.hub_poll_interval_seconds)
 
 
+def _notify(body: str, title: str | None = None) -> None:
+    """Queue a push notification to the configured ntfy topic (no-op if unset)."""
+    topic = settings.ntfy_topic.strip()
+    if not topic or registry.get("ntfy") is None:
+        return
+    try:
+        db.enqueue(channel="ntfy", peer=topic, body=(body[:400] or " "), title=title)
+    except Exception:
+        log.exception("failed to enqueue ntfy notification")
+
+
+async def bridge_monitor_loop() -> None:
+    """Watch the iMessage bridge and push an alert when it goes down / recovers."""
+    ch = registry.get("imessage")
+    if ch is None or not settings.bridge_alerts or not settings.ntfy_topic.strip():
+        return
+    prev_ok: bool | None = None
+    while True:
+        try:
+            ok = (await ch.health()) == "ok"
+            if prev_ok is True and not ok:
+                _notify("⚠️ iMessage bridge is offline — messages will send when it's back.", title="CustomComms")
+            elif prev_ok is False and ok:
+                _notify("✅ iMessage bridge is back online.", title="CustomComms")
+            prev_ok = ok
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            log.exception("bridge monitor iteration failed")
+        await asyncio.sleep(settings.bridge_check_interval_seconds)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     db.init(settings.hub_database_path)
-    task = asyncio.create_task(worker_loop())
+    tasks = [asyncio.create_task(worker_loop()), asyncio.create_task(bridge_monitor_loop())]
     try:
         yield
     finally:
-        task.cancel()
-        try:
-            await task
-        except asyncio.CancelledError:
-            pass
+        for task in tasks:
+            task.cancel()
+        for task in tasks:
+            try:
+                await task
+            except asyncio.CancelledError:
+                pass
 
 
 app = FastAPI(
@@ -242,7 +276,16 @@ async def conversation_messages(guid: str, limit: int = 50, offset: int = 0) -> 
         raise HTTPException(status_code=502, detail=f"bluebubbles read failed: {exc}")
     msgs = [clean_message(m) for m in raw]
     msgs.sort(key=lambda m: m["date"] or 0, reverse=True)
-    return msgs[:limit]
+    msgs = msgs[:limit]
+    # Resolve each inbound message's sender name (so group threads show who said what).
+    try:
+        cmap = await contacts_map(ch)
+        for m in msgs:
+            if not m["from_me"]:
+                m["sender"] = resolve_handle(m.get("handle"), cmap)
+    except httpx.HTTPError:
+        pass
+    return msgs
 
 
 @app.get("/conversations/{guid:path}/suggest", response_model=SuggestResponse,
@@ -414,6 +457,16 @@ async def inbound_webhook(
         body=inbound.body,
         provider_id=inbound.provider_id,
     )
+    # Push a notification for an inbound iMessage (no-op unless ntfy_topic is set).
+    if settings.notify_on_inbound and channel_name == "imessage":
+        name = inbound.peer or "Someone"
+        try:
+            cmap = await contacts_map(channel)
+            name = cmap.get((inbound.peer or "")[-10:], name) or name
+        except Exception:
+            pass
+        preview = inbound.body.strip() or "📎 Attachment"
+        _notify(f"{name}: {preview}", title="New message")
     return {"stored": True, "id": msg_id}
 
 

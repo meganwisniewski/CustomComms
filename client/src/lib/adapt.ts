@@ -44,6 +44,7 @@ export function convToContact(conv: HubConversation): Contact {
     id: conv.guid,
     name: conv.name || conv.identifier || "(unknown)",
     lane: laneFor(conv),
+    isGroup: conv.is_group,
     closeness: 3, // default outer ring; the user curates placement via circlePos
     age: daysSince(conv.last_date),
     lastDate: conv.last_date,
@@ -104,6 +105,7 @@ export function hubThreadToMessages(msgs: HubMessage[]): Message[] {
       time: dayLabel(m.date),
       delivered: m.delivered,
       read: m.read,
+      sender: m.sender,
     };
     const atts = (m.attachments ?? []).filter((a) => a.guid);
     if (atts.length) {

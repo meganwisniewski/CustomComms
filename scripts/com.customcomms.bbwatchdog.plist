@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Mac mini LaunchAgent: run the BlueBubbles watchdog every 2 minutes.
+     Edit the script path below to /Users/<your-user>/mini-watchdog.sh, drop this
+     file in ~/Library/LaunchAgents/, then: launchctl load ~/Library/LaunchAgents/com.customcomms.bbwatchdog.plist -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.customcomms.bbwatchdog</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>/Users/REPLACE_WITH_YOUR_USER/mini-watchdog.sh</string>
+  </array>
+  <key>StartInterval</key><integer>120</integer>
+  <key>RunAtLoad</key><true/>
+  <key>StandardOutPath</key><string>/tmp/bb-watchdog.log</string>
+  <key>StandardErrorPath</key><string>/tmp/bb-watchdog.err</string>
+</dict>
+</plist>

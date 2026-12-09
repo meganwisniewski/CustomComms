@@ -135,10 +135,16 @@ img { max-width: 100%; }
 .att-file { display: inline-block; padding: 7px 11px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border); color: var(--fg); font-size: 13px; text-decoration: none; }
 .att-file:hover { border-color: var(--accent); }
 
+/* group sender label above an inbound bubble */
+.sender { align-self: flex-start; font-size: 11px; font-weight: 600; color: var(--muted); margin: 5px 0 1px 10px; }
+
 /* delivery / send status under outgoing messages */
 .msgstat { align-self: flex-end; font-size: 11px; color: var(--faint); margin: -2px 2px 4px; }
 .msgstat button { background: none; border: none; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; padding: 0; text-decoration: underline; }
 .fmt.attach { font-size: 15px; }
+
+/* bridge-offline banner */
+.bridgebanner { margin-top: 11px; padding: 9px 13px; border-radius: 11px; font-size: 13px; text-align: center; color: var(--fg); background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); }
 
 /* new conversation modal */
 .newconvo { position: fixed; z-index: 60; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(420px, calc(100% - 32px)); background: var(--surface); border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--shadow-lift); padding: 16px; display: flex; flex-direction: column; gap: 4px; }
@@ -251,7 +257,9 @@ img { max-width: 100%; }
 .lrow .sn { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lrow .rt { font-size: 11px; color: var(--faint); white-space: nowrap; }
 /* "Your turn" — a calm, informational cue that the reply is on you. */
-.lanetools { display: flex; justify-content: center; margin: 2px 0 12px; }
+.lanetools { display: flex; gap: 8px; justify-content: center; align-items: center; flex-wrap: wrap; margin: 2px 0 12px; }
+.lanesearch { flex: 1; min-width: 180px; max-width: 420px; padding: 9px 13px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); color: var(--fg); font: inherit; font-size: 13px; outline: none; }
+.lanesearch:focus { border-color: var(--accent); }
 .lrow.awaits { box-shadow: inset 3px 0 0 var(--accent); background: var(--accent-soft); }
 .lrow.awaits:hover { background: var(--accent-soft); }
 .rmeta { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; white-space: nowrap; }

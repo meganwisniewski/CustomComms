@@ -10,6 +10,8 @@ export interface Message {
   from: "me" | "them";
   text: string;
   time: string;
+  /** Sender's name (shown on inbound messages in group threads). */
+  sender?: string;
   /** Tapback emoji on this message (❤️ 👍 👎 😂 ‼️ ❓). */
   reactions?: string[];
   /** Media/files on this message, as same-origin URLs to render or download. */
@@ -27,6 +29,8 @@ export interface Contact {
   name: string;
   emoji?: string;
   lane: Lane;
+  /** True for a group chat (shows sender names in the thread). */
+  isGroup?: boolean;
   closeness: Ring;
   /** days since the last message in the thread */
   age: number;
