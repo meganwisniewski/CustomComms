@@ -2,7 +2,7 @@ import { Fragment, useEffect, useRef, useState, type ChangeEvent, type MouseEven
 import { useStore } from "../store/useStore";
 import { lastLine } from "../lib/format";
 import { htmlToMarkdown, isBlank } from "../lib/richtext";
-import { chatNotifies } from "../lib/hub";
+import { activeOverride, chatNotifies } from "../lib/hub";
 import { Avatar } from "./Avatar";
 
 // The six iMessage tapbacks, in the order iOS shows them.
@@ -37,6 +37,8 @@ export function ConversationPanel() {
   const setPendingDraft = useStore((s) => s.setPendingDraft);
   const notifyPrefs = useStore((s) => s.notifyPrefs);
   const toggleChatNotify = useStore((s) => s.toggleChatNotify);
+  const setTempOverride = useStore((s) => s.setTempOverride);
+  const clearOverride = useStore((s) => s.clearOverride);
   const close = () => openContact(null);
 
   // Which bubble's tapback/reply menu is open (by message guid).
@@ -46,6 +48,7 @@ export function ConversationPanel() {
   // Composer empty? (drives placeholder + send-button enablement)
   const [empty, setEmpty] = useState(true);
   const [emojiOpen, setEmojiOpen] = useState(false);
+  const [bellOpen, setBellOpen] = useState(false);
   const threadRef = useRef<HTMLDivElement>(null);
   const editorRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -68,6 +71,7 @@ export function ConversationPanel() {
     setMenuFor(null);
     setReplyTo(null);
     setEmojiOpen(false);
+    setBellOpen(false);
     // If opened with a suggested reply, prefill the composer with it (once).
     if (pendingDraft && editorRef.current) {
       editorRef.current.innerText = pendingDraft;
@@ -83,7 +87,8 @@ export function ConversationPanel() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        if (menuFor) setMenuFor(null);
+        if (bellOpen) setBellOpen(false);
+        else if (menuFor) setMenuFor(null);
         else if (replyTo) setReplyTo(null);
         else close();
       }
@@ -91,7 +96,7 @@ export function ConversationPanel() {
     if (id) document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, menuFor, replyTo]);
+  }, [id, menuFor, replyTo, bellOpen]);
 
   const msgs = contact?.thread ?? [];
   useEffect(() => {
@@ -172,14 +177,58 @@ export function ConversationPanel() {
             </div>
           </div>
           <div className="pheadbtns">
-            <button
-              className="closex"
-              onClick={() => toggleChatNotify(c.id)}
-              aria-label={notifies ? "Mute notifications" : "Turn on notifications"}
-              title={notifies ? "Notifying — tap to mute this chat" : "Not notifying — tap to turn on"}
-            >
-              {notifies ? "🔔" : "🔕"}
-            </button>
+            <div className="bellwrap">
+              <button
+                className="closex"
+                onClick={() => setBellOpen((o) => !o)}
+                aria-label="Notification options for this chat"
+                title={notifies ? "Notifying — options" : "Not notifying — options"}
+              >
+                {notifies ? "🔔" : "🔕"}
+              </button>
+              {bellOpen && (
+                <div className="bellmenu">
+                  {(() => {
+                    const flip = notifies ? "mute" : "notify";
+                    const verb = notifies ? "Mute" : "Notify";
+                    const nextTomorrow = () => {
+                      const d = new Date();
+                      d.setDate(d.getDate() + 1);
+                      d.setHours(9, 0, 0, 0);
+                      return d.getTime();
+                    };
+                    const durations: [string, number][] = [
+                      ["for 1 hour", Date.now() + 3600_000],
+                      ["for 8 hours", Date.now() + 8 * 3600_000],
+                      ["until tomorrow", nextTomorrow()],
+                    ];
+                    const ov = activeOverride(c.id, notifyPrefs);
+                    const pick = (until: number) => {
+                      setTempOverride(c.id, flip as "notify" | "mute", until);
+                      setBellOpen(false);
+                    };
+                    return (
+                      <>
+                        {durations.map(([lbl, until]) => (
+                          <button key={lbl} onClick={() => pick(until)}>
+                            {verb} {lbl}
+                          </button>
+                        ))}
+                        <div className="belldiv" />
+                        <button onClick={() => { toggleChatNotify(c.id); setBellOpen(false); }}>
+                          {verb} from now on
+                        </button>
+                        {ov && (
+                          <button onClick={() => { clearOverride(c.id); setBellOpen(false); }}>
+                            Clear timed setting
+                          </button>
+                        )}
+                      </>
+                    );
+                  })()}
+                </div>
+              )}
+            </div>
             <button className="closex" onClick={close} aria-label="Close">
               ✕
             </button>

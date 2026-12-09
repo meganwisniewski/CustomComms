@@ -42,6 +42,10 @@ async function putJSON<T>(path: string, body: unknown): Promise<T> {
   return r.json() as Promise<T>;
 }
 
+export interface TempOverride {
+  action: "notify" | "mute";
+  until: number; // epoch ms
+}
 export interface NotifyPrefs {
   enabled: boolean;
   hours_mode: "always" | "window";
@@ -50,11 +54,20 @@ export interface NotifyPrefs {
   people_mode: "all" | "selected";
   allowed: string[];
   muted: string[];
+  overrides: Record<string, TempOverride>;
   tz_offset_minutes: number;
 }
 
-/** Would a given chat notify under these prefs' people rule? (ignores hours/enabled) */
+/** An unexpired timed override for a chat, if any. */
+export function activeOverride(guid: string, p: NotifyPrefs | null): TempOverride | null {
+  const ov = p?.overrides?.[guid];
+  return ov && ov.until > Date.now() ? ov : null;
+}
+
+/** Would a given chat notify? Timed override wins; else the people rule. (Ignores hours/enabled.) */
 export function chatNotifies(guid: string, p: NotifyPrefs | null): boolean {
+  const ov = activeOverride(guid, p);
+  if (ov) return ov.action === "notify";
   if (!p) return true;
   return p.people_mode === "selected" ? p.allowed.includes(guid) : !p.muted.includes(guid);
 }

@@ -82,6 +82,10 @@ def _should_notify(chat_guid: str | None) -> bool:
     p = _notify_prefs()
     if not p.enabled:
         return False
+    # Timed per-chat override wins while it's unexpired.
+    ov = p.overrides.get(chat_guid) if chat_guid else None
+    if ov and ov.until > int(datetime.now(timezone.utc).timestamp() * 1000):
+        return ov.action == "notify"
     # People filter.
     if p.people_mode == "selected":
         if not chat_guid or chat_guid not in p.allowed:
@@ -192,7 +196,13 @@ async def health() -> HealthResponse:
 
 @app.get("/notify/prefs", response_model=NotifyPrefs)
 async def get_notify_prefs() -> NotifyPrefs:
-    return _notify_prefs()
+    p = _notify_prefs()
+    now_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+    live = {g: o for g, o in p.overrides.items() if o.until > now_ms}
+    if len(live) != len(p.overrides):  # drop expired overrides
+        p.overrides = live
+        db.set_setting("notify_prefs", p.model_dump())
+    return p
 
 
 @app.put("/notify/prefs", response_model=NotifyPrefs, dependencies=[Depends(require_token)])

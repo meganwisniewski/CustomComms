@@ -77,6 +77,11 @@ class SuggestResponse(BaseModel):
     suggestions: list[str] = []
 
 
+class TempOverride(BaseModel):
+    action: str                               # "notify" | "mute"
+    until: int                                # epoch ms; the override expires after this
+
+
 class NotifyPrefs(BaseModel):
     enabled: bool = True                      # master switch for push notifications
     # Hours: notify "always", or only within an active window (local time).
@@ -87,6 +92,9 @@ class NotifyPrefs(BaseModel):
     people_mode: str = "all"                 # "all" | "selected"
     allowed: list[str] = []                  # chat GUIDs that notify, when people_mode="selected"
     muted: list[str] = []                    # chat GUIDs that never notify, when people_mode="all"
+    # Timed per-chat overrides (e.g. "notify me on this chat for 2 hours"). Each
+    # takes precedence over the rules above until it expires.
+    overrides: dict[str, TempOverride] = {}
     tz_offset_minutes: int = 0               # minutes to add to UTC to get the user's local time
 
 

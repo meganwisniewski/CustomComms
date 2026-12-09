@@ -51,6 +51,8 @@ interface AppState {
   loadNotifyPrefs: () => Promise<void>;
   saveNotifyPrefs: (patch: Partial<NotifyPrefs>) => Promise<void>;
   toggleChatNotify: (guid: string) => Promise<void>;
+  setTempOverride: (guid: string, action: "notify" | "mute", untilMs: number) => Promise<void>;
+  clearOverride: (guid: string) => Promise<void>;
 
   setAvatar: (id: string, emoji: string) => void;
   setCirclePos: (id: string, pos: CirclePos) => void;
@@ -144,7 +146,7 @@ export const useStore = create<AppState>()(
       saveNotifyPrefs: async (patch) => {
         const cur: NotifyPrefs = get().notifyPrefs ?? {
           enabled: true, hours_mode: "always", active_start: null, active_end: null,
-          people_mode: "all", allowed: [], muted: [], tz_offset_minutes: 0,
+          people_mode: "all", allowed: [], muted: [], overrides: {}, tz_offset_minutes: 0,
         };
         // Always stamp the client's current UTC offset so active hours are local.
         const next: NotifyPrefs = { ...cur, ...patch, tz_offset_minutes: -new Date().getTimezoneOffset() };
@@ -159,17 +161,35 @@ export const useStore = create<AppState>()(
       // "all" flips its mute membership; "selected" flips its allow membership.
       toggleChatNotify: async (guid) => {
         const p = get().notifyPrefs;
+        // A permanent choice clears any timed override for that chat.
+        const overrides = { ...(p?.overrides ?? {}) };
+        delete overrides[guid];
         if (!p || p.people_mode !== "selected") {
           const muted = p?.muted ?? [];
           await get().saveNotifyPrefs({
             muted: muted.includes(guid) ? muted.filter((g) => g !== guid) : [...muted, guid],
+            overrides,
           });
         } else {
           const allowed = p.allowed;
           await get().saveNotifyPrefs({
             allowed: allowed.includes(guid) ? allowed.filter((g) => g !== guid) : [...allowed, guid],
+            overrides,
           });
         }
+      },
+      setTempOverride: async (guid, action, untilMs) => {
+        const p = get().notifyPrefs;
+        await get().saveNotifyPrefs({
+          overrides: { ...(p?.overrides ?? {}), [guid]: { action, until: untilMs } },
+        });
+      },
+      clearOverride: async (guid) => {
+        const p = get().notifyPrefs;
+        if (!p?.overrides?.[guid]) return;
+        const overrides = { ...p.overrides };
+        delete overrides[guid];
+        await get().saveNotifyPrefs({ overrides });
       },
 
       setAvatar: (id, emoji) =>

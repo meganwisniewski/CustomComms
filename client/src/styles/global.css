@@ -166,6 +166,11 @@ img { max-width: 100%; }
 .ncquiet .nclabel { margin-top: 0; }
 .ncquiet .ncinput { width: auto; flex: 1; min-width: 120px; }
 .pheadbtns { display: flex; gap: 6px; align-items: center; }
+.bellwrap { position: relative; }
+.bellmenu { position: absolute; top: calc(100% + 4px); right: 0; z-index: 30; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow-lift); padding: 6px; display: flex; flex-direction: column; gap: 2px; min-width: 190px; }
+.bellmenu button { text-align: left; background: none; border: none; color: var(--fg); font: inherit; font-size: 13px; padding: 8px 10px; border-radius: 8px; cursor: pointer; white-space: nowrap; }
+.bellmenu button:hover { background: var(--surface-2); }
+.belldiv { height: 1px; background: var(--border); margin: 4px 2px; }
 
 /* tap a bubble to react or reply */
 .bub.actionable { cursor: pointer; }
