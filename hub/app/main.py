@@ -17,7 +17,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 import httpx
-from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Request, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
@@ -32,6 +32,7 @@ from .schemas import (
     Handle,
     HealthResponse,
     MessageRecord,
+    NewChatRequest,
     Person,
     PersonCreate,
     PersonUpdate,
@@ -154,6 +155,33 @@ async def react_message(req: ReactRequest) -> EnqueueResponse:
     body = f"[reaction {req.reaction} -> {req.target}]"
     msg_id = db.enqueue(channel=req.channel, peer=req.to, body=body, kind="react", extras=extras)
     return EnqueueResponse(id=msg_id, channel=req.channel, to=req.to, status="queued")
+
+
+@app.post("/messages/attachment", dependencies=[Depends(require_token)])
+async def send_attachment(to: str = Form(...), file: UploadFile = File(...)) -> dict:
+    """Send a photo/video/file to a chat. Sent synchronously (not queued): if the
+    bridge is down this returns an error the client can surface, rather than
+    silently holding a binary in the queue."""
+    ch = _imessage()
+    data = await file.read()
+    if not data:
+        raise HTTPException(status_code=400, detail="empty file")
+    res = await ch.send_attachment(
+        to, data, file.filename or "attachment", file.content_type or "application/octet-stream"
+    )
+    if not res.ok:
+        raise HTTPException(status_code=502 if res.transient else 400, detail=res.error or "attachment send failed")
+    return {"ok": True, "guid": res.provider_id}
+
+
+@app.post("/conversations/new", dependencies=[Depends(require_token)])
+async def new_conversation(req: NewChatRequest) -> dict:
+    """Start a new iMessage chat with an address by sending the first message."""
+    ch = _imessage()
+    res, guid = await ch.create_chat(req.address, req.message)
+    if not res.ok:
+        raise HTTPException(status_code=502 if res.transient else 400, detail=res.error or "could not start chat")
+    return {"ok": True, "guid": guid}
 
 
 @app.get("/messages", response_model=list[MessageRecord])

@@ -87,4 +87,14 @@ export const hub = {
       `/conversations/${encodeURIComponent(guid)}/suggest` +
         (steer && steer.trim() ? `?steer=${encodeURIComponent(steer.trim())}` : ""),
     ),
+  sendAttachment: async (to: string, file: File): Promise<{ ok: boolean; guid?: string }> => {
+    const fd = new FormData();
+    fd.append("to", to);
+    fd.append("file", file);
+    const r = await fetch(BASE + "/messages/attachment", { method: "POST", headers: authHeaders(), body: fd });
+    if (!r.ok) throw new Error(`attachment -> HTTP ${r.status}: ${await r.text().catch(() => "")}`);
+    return r.json();
+  },
+  newConversation: (address: string, message: string) =>
+    postJSON<{ ok: boolean; guid?: string }>(`/conversations/new`, { address, message }),
 };

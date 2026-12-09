@@ -97,7 +97,14 @@ export function hubThreadToMessages(msgs: HubMessage[]): Message[] {
       if (r) pending.push({ target: targetGuid(m.reaction_to), emoji: r.emoji, removal: r.removal });
       continue;
     }
-    const msg: Message = { guid: m.guid, from: m.from_me ? "me" : "them", text: m.text, time: dayLabel(m.date) };
+    const msg: Message = {
+      guid: m.guid,
+      from: m.from_me ? "me" : "them",
+      text: m.text,
+      time: dayLabel(m.date),
+      delivered: m.delivered,
+      read: m.read,
+    };
     const atts = (m.attachments ?? []).filter((a) => a.guid);
     if (atts.length) {
       msg.attachments = atts.map((a) => ({ url: attachmentUrl(a.guid), mime: a.mime, name: a.name }));
@@ -126,9 +133,16 @@ export function hubThreadToMessages(msgs: HubMessage[]): Message[] {
  * the same text arrives.
  */
 export function mergePendingSends(server: Message[], current: Message[]): Message[] {
-  const serverTexts = new Set(server.map((m) => m.text.trim()));
+  const serverTexts = new Set(server.map((m) => m.text.trim()).filter(Boolean));
   const pending = current.filter(
-    (m) => !m.guid && m.from === "me" && m.text.trim() && !serverTexts.has(m.text.trim()),
+    (m) =>
+      !m.guid &&
+      m.from === "me" &&
+      // keep anything still in-flight or failed (incl. attachment-only sends),
+      // and any sent text the server hasn't echoed back yet
+      (m.pending === "sending" ||
+        m.pending === "failed" ||
+        (m.text.trim() && !serverTexts.has(m.text.trim()))),
   );
   return [...server, ...pending];
 }

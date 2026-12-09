@@ -14,6 +14,12 @@ export interface Message {
   reactions?: string[];
   /** Media/files on this message, as same-origin URLs to render or download. */
   attachments?: { url: string; mime: string; name: string }[];
+  /** iMessage delivery state (on your sent messages, from BlueBubbles). */
+  delivered?: boolean;
+  read?: boolean;
+  /** Local-only id + state for an optimistic send not yet confirmed by the hub. */
+  localId?: string;
+  pending?: "sending" | "failed";
 }
 
 export interface Contact {

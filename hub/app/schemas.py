@@ -31,6 +31,11 @@ class SendRequest(BaseModel):
     )
 
 
+class NewChatRequest(BaseModel):
+    address: str = Field(..., min_length=1, description="Phone number or email to start a chat with.")
+    message: str = Field(..., min_length=1, description="First message (BlueBubbles creates the chat by sending it).")
+
+
 class ReactRequest(BaseModel):
     channel: str = Field(..., description="Channel name, e.g. 'imessage'.")
     to: str | None = Field(None, description="Chat GUID the target message belongs to.")

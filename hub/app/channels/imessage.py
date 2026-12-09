@@ -140,6 +140,57 @@ class IMessageChannel(Channel):
 
         return await self._post("/api/v1/message/text", payload)
 
+    async def send_attachment(
+        self, to: str | None, data: bytes, filename: str, content_type: str
+    ) -> SendResult:
+        """Send a file/photo/video as an iMessage attachment (sent synchronously)."""
+        if not self.configured:
+            return SendResult(ok=False, transient=True, error="imessage not configured")
+        guid = to or self.default_guid
+        if not guid:
+            return SendResult(ok=False, transient=False, error="attachment send requires 'to'")
+        temp_guid = f"hub-att-{abs(hash((guid, filename, len(data))))}"
+        form = {"chatGuid": guid, "tempGuid": temp_guid, "name": filename, "method": "private-api"}
+        files = {"attachment": (filename, data, content_type or "application/octet-stream")}
+        url = f"{self.base_url}/api/v1/message/attachment"
+        try:
+            async with httpx.AsyncClient(timeout=120.0) as client:
+                resp = await client.post(url, params=self._params(), data=form, files=files)
+            resp.raise_for_status()
+            pid = (resp.json().get("data") or {}).get("guid")
+            return SendResult(ok=True, provider_id=pid)
+        except httpx.HTTPStatusError as exc:
+            return SendResult(ok=False, transient=exc.response.status_code >= 500,
+                              error=f"bluebubbles http {exc.response.status_code}: {exc.response.text[:200]}")
+        except httpx.HTTPError as exc:
+            return SendResult(ok=False, transient=True, error=f"bluebubbles unreachable: {exc}")
+
+    async def create_chat(self, address: str, message: str) -> tuple[SendResult, str | None]:
+        """Start a new iMessage chat with an address, sending the first message.
+        Returns (result, new chat GUID)."""
+        if not self.configured:
+            return SendResult(ok=False, transient=True, error="imessage not configured"), None
+        temp_guid = f"hub-new-{abs(hash((address, message)))}"
+        payload = {
+            "addresses": [address],
+            "message": message,
+            "service": "iMessage",
+            "method": "private-api",
+            "tempGuid": temp_guid,
+        }
+        url = f"{self.base_url}/api/v1/chat/new"
+        try:
+            async with httpx.AsyncClient(timeout=30.0) as client:
+                resp = await client.post(url, params=self._params(), json=payload)
+            resp.raise_for_status()
+            data = resp.json().get("data") or {}
+            return SendResult(ok=True), data.get("guid")
+        except httpx.HTTPStatusError as exc:
+            return SendResult(ok=False, transient=exc.response.status_code >= 500,
+                              error=f"bluebubbles http {exc.response.status_code}: {exc.response.text[:200]}"), None
+        except httpx.HTTPError as exc:
+            return SendResult(ok=False, transient=True, error=f"bluebubbles unreachable: {exc}"), None
+
     async def react(
         self,
         to: str | None,

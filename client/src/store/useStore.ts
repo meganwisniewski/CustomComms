@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import type { CirclePos, Contact, Group, PersonMeta, Ring, ViewId } from "../types";
+import type { CirclePos, Contact, Group, Message, PersonMeta, Ring, ViewId } from "../types";
 import { hub } from "../lib/hub";
 import { convToContact, dedupeContacts, emojiForReaction, hubThreadToMessages, mergePendingSends } from "../lib/adapt";
 import { addGroup as addGroupFn, normalizeBoard, removeGroup as removeGroupFn } from "../lib/board";
@@ -32,6 +32,8 @@ interface AppState {
   // A draft to prefill the composer with when a conversation opens (e.g. a
   // suggested reply picked on the Focus tab). Consumed once, then cleared.
   pendingDraft: string | null;
+  // Whether the "new conversation" composer is open.
+  composing: boolean;
 
   setView: (v: ViewId) => void;
   toggleTheme: () => void;
@@ -39,6 +41,7 @@ interface AppState {
   openContact: (id: string | null) => void;
   openWithDraft: (id: string, text: string) => void;
   setPendingDraft: (text: string | null) => void;
+  setComposing: (v: boolean) => void;
 
   setAvatar: (id: string, emoji: string) => void;
   setCirclePos: (id: string, pos: CirclePos) => void;
@@ -57,6 +60,9 @@ interface AppState {
   loadData: () => Promise<void>;
   loadThread: (id: string) => Promise<void>;
   sendMessage: (id: string, text: string, replyTo?: string, rich?: string) => Promise<void>;
+  sendAttachment: (id: string, file: File) => Promise<void>;
+  retrySend: (id: string, localId: string) => Promise<void>;
+  startConversation: (address: string, message: string) => Promise<string | null>;
   reactTo: (id: string, targetGuid: string, reaction: string) => Promise<void>;
 }
 
@@ -64,6 +70,23 @@ interface AppState {
 export { normalizeBoard };
 
 const people = (contacts: Contact[]) => contacts.filter((c) => c.lane === "people");
+
+// Optimistic-send plumbing (module-level; not persisted).
+let _lidSeq = 0;
+const newLocalId = () => `l${Date.now()}_${_lidSeq++}`;
+// Holds the File for a failed attachment so "retry" can re-send it.
+const pendingFiles = new Map<string, File>();
+
+/** Append an optimistic message to a contact's thread. */
+function appendMsg(contacts: Contact[], id: string, msg: Message): Contact[] {
+  return contacts.map((c) => (c.id === id ? { ...c, thread: [...c.thread, msg] } : c));
+}
+/** Patch an optimistic message (matched by localId) in a contact's thread. */
+function patchMsg(contacts: Contact[], id: string, localId: string, patch: Partial<Message>): Contact[] {
+  return contacts.map((c) =>
+    c.id !== id ? c : { ...c, thread: c.thread.map((m) => (m.localId === localId ? { ...m, ...patch } : m)) },
+  );
+}
 
 export const useStore = create<AppState>()(
   persist(
@@ -73,6 +96,7 @@ export const useStore = create<AppState>()(
       calm: false,
       activeContactId: null,
       pendingDraft: null,
+      composing: false,
       avatarOverrides: {},
       circlePos: {},
       board: null,
@@ -95,6 +119,7 @@ export const useStore = create<AppState>()(
       openContact: (id) => set({ activeContactId: id, pendingDraft: null }),
       openWithDraft: (id, text) => set({ activeContactId: id, pendingDraft: text }),
       setPendingDraft: (text) => set({ pendingDraft: text }),
+      setComposing: (v) => set({ composing: v }),
 
       setAvatar: (id, emoji) =>
         set((s) => ({ avatarOverrides: { ...s.avatarOverrides, [id]: emoji } })),
@@ -189,11 +214,10 @@ export const useStore = create<AppState>()(
       sendMessage: async (id, text, replyTo, rich) => {
         const t = text.trim();
         if (!t) return;
+        const lid = newLocalId();
         // Optimistic append; the next poll reconciles with the real message.
         set((s) => ({
-          contacts: s.contacts.map((c) =>
-            c.id === id ? { ...c, thread: [...c.thread, { from: "me", text: t, time: "Today" }] } : c,
-          ),
+          contacts: appendMsg(s.contacts, id, { localId: lid, from: "me", text: t, time: "Today", pending: "sending" }),
         }));
         try {
           // iMessage delivers the plain `body`; `rich` (Markdown) rides along for
@@ -202,8 +226,67 @@ export const useStore = create<AppState>()(
           if (replyTo) opts.reply_to = replyTo;
           if (rich && rich !== t) opts.rich = rich;
           await hub.send(id, t, opts);
+          // queued OK — clear the spinner; the next poll swaps in the real message.
+          set((s) => ({ contacts: patchMsg(s.contacts, id, lid, { pending: undefined }) }));
         } catch {
-          /* leave the optimistic bubble; a later poll will show its real state */
+          set((s) => ({ contacts: patchMsg(s.contacts, id, lid, { pending: "failed" }) }));
+        }
+      },
+
+      sendAttachment: async (id, file) => {
+        const lid = newLocalId();
+        pendingFiles.set(lid, file);
+        const url = URL.createObjectURL(file); // local preview until the hub serves it
+        set((s) => ({
+          contacts: appendMsg(s.contacts, id, {
+            localId: lid, from: "me", text: "", time: "Today", pending: "sending",
+            attachments: [{ url, mime: file.type, name: file.name }],
+          }),
+        }));
+        try {
+          await hub.sendAttachment(id, file);
+          pendingFiles.delete(lid);
+          // Clear the spinner; refresh so the hub-served copy replaces the local preview.
+          set((s) => ({ contacts: patchMsg(s.contacts, id, lid, { pending: undefined }) }));
+          get().loadThread(id);
+        } catch {
+          set((s) => ({ contacts: patchMsg(s.contacts, id, lid, { pending: "failed" }) }));
+        }
+      },
+
+      retrySend: async (id, localId) => {
+        const c = get().contacts.find((x) => x.id === id);
+        const msg = c?.thread.find((m) => m.localId === localId);
+        if (!msg) return;
+        set((s) => ({ contacts: patchMsg(s.contacts, id, localId, { pending: "sending" }) }));
+        try {
+          const file = pendingFiles.get(localId);
+          if (file) {
+            await hub.sendAttachment(id, file);
+            pendingFiles.delete(localId);
+            set((s) => ({ contacts: patchMsg(s.contacts, id, localId, { pending: undefined }) }));
+            get().loadThread(id);
+          } else {
+            await hub.send(id, msg.text);
+            set((s) => ({ contacts: patchMsg(s.contacts, id, localId, { pending: undefined }) }));
+          }
+        } catch {
+          set((s) => ({ contacts: patchMsg(s.contacts, id, localId, { pending: "failed" }) }));
+        }
+      },
+
+      startConversation: async (address, message) => {
+        const a = address.trim();
+        const m = message.trim();
+        if (!a || !m) return null;
+        try {
+          const res = await hub.newConversation(a, m);
+          const guid = res.guid ?? null;
+          await get().loadData();
+          if (guid) get().openContact(guid);
+          return guid;
+        } catch {
+          return null;
         }
       },
 

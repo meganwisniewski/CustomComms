@@ -78,6 +78,12 @@ describe("hubThreadToMessages", () => {
     expect(out[0].from).toBe("me");
   });
 
+  it("carries delivered/read status on messages", () => {
+    const out = hubThreadToMessages([msg({ guid: "g", text: "hi", from_me: true, date: 1, delivered: true, read: true })]);
+    expect(out[0].delivered).toBe(true);
+    expect(out[0].read).toBe(true);
+  });
+
   it("tolerates null dates without throwing", () => {
     const out = hubThreadToMessages([msg({ text: "a", date: null }), msg({ text: "b", date: 100 })]);
     expect(out).toHaveLength(2);
@@ -160,6 +166,18 @@ describe("mergePendingSends", () => {
     const server: Message[] = [];
     const current = [m("theirs", "them"), m("real", "me", "g9")];
     expect(mergePendingSends(server, current)).toEqual([]);
+  });
+
+  it("keeps a still-sending or failed optimistic send even with empty text (attachment)", () => {
+    const sending: Message = { from: "me", text: "", time: "Today", pending: "sending", localId: "l1" };
+    const failed: Message = { from: "me", text: "", time: "Today", pending: "failed", localId: "l2" };
+    expect(mergePendingSends([], [sending])).toHaveLength(1);
+    expect(mergePendingSends([], [failed])).toHaveLength(1);
+  });
+
+  it("drops a confirmed optimistic send (no pending, empty text)", () => {
+    const sent: Message = { from: "me", text: "", time: "Today", localId: "l3" };
+    expect(mergePendingSends([], [sent])).toEqual([]);
   });
 });
 

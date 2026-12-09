@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState, type MouseEvent } from "react";
+import { Fragment, useEffect, useRef, useState, type ChangeEvent, type MouseEvent, type ReactNode } from "react";
 import { useStore } from "../store/useStore";
 import { lastLine } from "../lib/format";
 import { htmlToMarkdown, isBlank } from "../lib/richtext";
@@ -29,6 +29,8 @@ export function ConversationPanel() {
   const openContact = useStore((s) => s.openContact);
   const loadThread = useStore((s) => s.loadThread);
   const sendMessage = useStore((s) => s.sendMessage);
+  const sendAttachment = useStore((s) => s.sendAttachment);
+  const retrySend = useStore((s) => s.retrySend);
   const reactTo = useStore((s) => s.reactTo);
   const pendingDraft = useStore((s) => s.pendingDraft);
   const setPendingDraft = useStore((s) => s.setPendingDraft);
@@ -43,6 +45,13 @@ export function ConversationPanel() {
   const [emojiOpen, setEmojiOpen] = useState(false);
   const threadRef = useRef<HTMLDivElement>(null);
   const editorRef = useRef<HTMLDivElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const onPickFiles = (e: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []);
+    files.forEach((f) => sendAttachment(id!, f));
+    e.target.value = ""; // allow re-picking the same file
+  };
 
   const clearEditor = () => {
     if (editorRef.current) editorRef.current.innerHTML = "";
@@ -166,10 +175,28 @@ export function ConversationPanel() {
         </div>
         <div className="thread" ref={threadRef}>
           {c.age > 14 && <div className="daydiv">last message {ll.t} ago</div>}
-          {msgs.map((m, i) => {
+          {(() => {
+            // index of the last outgoing message — only it shows a Delivered/Read line
+            let lastMine = -1;
+            msgs.forEach((m, i) => { if (m.from === "me") lastMine = i; });
+            return msgs.map((m, i) => {
             const showDiv = i === 0 || msgs[i - 1].time !== m.time;
             const side = m.from === "me" ? "me" : "them";
             const canAct = !!m.guid; // optimistic / un-synced bubbles have no guid yet
+            // status line under an outgoing message
+            let status: ReactNode = null;
+            if (m.from === "me") {
+              if (m.pending === "sending") status = <div className="msgstat">Sending…</div>;
+              else if (m.pending === "failed")
+                status = (
+                  <div className="msgstat err">
+                    Not sent ·{" "}
+                    <button onClick={() => m.localId && retrySend(c.id, m.localId)}>Retry</button>
+                  </div>
+                );
+              else if (i === lastMine && (m.read || m.delivered))
+                status = <div className="msgstat">{m.read ? "Read" : "Delivered"}</div>;
+            }
             return (
               <Fragment key={i}>
                 {showDiv && m.time && <div className="daydiv">{m.time}</div>}
@@ -209,9 +236,11 @@ export function ConversationPanel() {
                     </button>
                   </div>
                 )}
+                {status}
               </Fragment>
             );
-          })}
+            });
+          })()}
         </div>
         <div className="composer">
           {emojiOpen && (
@@ -264,6 +293,17 @@ export function ConversationPanel() {
             >
               😊
             </button>
+            <button
+              type="button"
+              className="fmt attach"
+              title="Attach a photo, video, or file"
+              aria-label="Attach a photo, video, or file"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => fileRef.current?.click()}
+            >
+              📎
+            </button>
+            <input ref={fileRef} type="file" multiple hidden onChange={onPickFiles} />
           </div>
           <div className="inputrow">
             <div

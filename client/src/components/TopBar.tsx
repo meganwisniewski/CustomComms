@@ -12,6 +12,7 @@ export function TopBar() {
   const toggleCalm = useStore((s) => s.toggleCalm);
   const toggleTheme = useStore((s) => s.toggleTheme);
   const theme = useStore((s) => s.theme);
+  const setComposing = useStore((s) => s.setComposing);
   const tm = THEME_META[theme ?? "synth"];
   return (
     <div className="topbar">
@@ -21,6 +22,9 @@ export function TopBar() {
         </h1>
       </div>
       <div className="controls">
+        <button className="btn" onClick={() => setComposing(true)} title="Start a new conversation">
+          ✎ New
+        </button>
         <button className="btn" aria-pressed={calm} onClick={toggleCalm} title="Lower visual stimulation">
           ◖ Calm
         </button>

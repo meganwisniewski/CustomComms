@@ -8,6 +8,7 @@ import { BoardView } from "./components/views/BoardView";
 import { FocusView } from "./components/views/FocusView";
 import { LanesView } from "./components/views/LanesView";
 import { ConversationPanel } from "./components/ConversationPanel";
+import { NewConversation } from "./components/NewConversation";
 import type { ViewId } from "./types";
 
 const VIEWS: Record<ViewId, FC> = {
@@ -65,6 +66,7 @@ export function App() {
       </div>
       <div className="overlay-root">
         <ConversationPanel />
+        <NewConversation />
       </div>
     </>
   );
