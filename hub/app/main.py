@@ -330,9 +330,9 @@ async def conversation_messages(guid: str, limit: int = 50, offset: int = 0) -> 
     ch = _imessage()
     limit = max(1, min(limit, 200))
     try:
-        # iCloud-synced histories can arrive out of date-order, so fetch a wider
+        # iCloud-synced histories can arrive out of date-order, so fetch a wide
         # window and sort by date to return the true most-recent messages.
-        raw = await ch.get_chat_messages(guid, limit=min(limit * 2, 200), offset=max(offset, 0))
+        raw = await ch.get_chat_messages(guid, limit=max(min(limit * 4, 300), 200), offset=max(offset, 0))
     except httpx.HTTPError as exc:
         raise HTTPException(status_code=502, detail=f"bluebubbles read failed: {exc}")
     msgs = [clean_message(m) for m in raw]

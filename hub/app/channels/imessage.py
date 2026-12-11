@@ -251,13 +251,35 @@ class IMessageChannel(Channel):
         return resp.json().get("data") or []
 
     async def get_chat_messages(self, chat_guid: str, limit: int = 50, offset: int = 0) -> list[dict]:
-        """Messages in a chat, newest first. The GUID is URL-encoded for the path."""
-        enc = urllib.parse.quote(chat_guid, safe="")
-        data = await self._get(
-            f"/api/v1/chat/{enc}/message",
-            {"limit": limit, "offset": offset, "with": "attachment,handle", "sort": "DESC"},
-        )
-        return data or []
+        """Messages in a chat, newest first (by date).
+
+        Prefer the message/query endpoint, which sorts by message date — so a
+        recent message isn't hidden behind iCloud-imported history (that history
+        imports with recent row-order but old dates, which the per-chat endpoint's
+        row-order sort surfaces ahead of genuinely newer messages). Fall back to
+        the per-chat GET endpoint if message/query is unavailable.
+        """
+        body = {
+            "chatGuid": chat_guid,
+            "limit": limit,
+            "offset": offset,
+            "with": ["attachment", "handle"],
+            "sort": "DESC",
+        }
+        try:
+            async with httpx.AsyncClient(timeout=30.0) as client:
+                resp = await client.post(
+                    f"{self.base_url}/api/v1/message/query", params=self._params(), json=body
+                )
+            resp.raise_for_status()
+            return resp.json().get("data") or []
+        except httpx.HTTPError:
+            enc = urllib.parse.quote(chat_guid, safe="")
+            data = await self._get(
+                f"/api/v1/chat/{enc}/message",
+                {"limit": limit, "offset": offset, "with": "attachment,handle", "sort": "DESC"},
+            )
+            return data or []
 
     async def download_attachment(self, guid: str) -> tuple[bytes, str]:
         """Fetch an attachment's bytes (+ content-type) from BlueBubbles so the
