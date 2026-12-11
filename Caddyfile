@@ -1,0 +1,21 @@
+# CustomComms — HTTPS + post-quantum-hybrid TLS front for the hub.
+#
+# Caddy terminates TLS with a cert issued by Tailscale (your tailnet's MagicDNS
+# name) and reverse-proxies to the hub on 127.0.0.1:8000. A recent Caddy build
+# (Go 1.24+) negotiates X25519MLKEM768 — hybrid X25519 + ML-KEM-768, i.e.
+# post-quantum — with modern Chrome/Firefox automatically, so every device↔hub
+# connection gets post-quantum-hybrid key exchange.
+#
+# One-time setup (see the deploy notes):
+#   1. In the Tailscale admin console, enable MagicDNS and HTTPS Certificates.
+#   2. Confirm this hostname matches your Pi's MagicDNS name (change it if not).
+#
+# After this is up, open https://ubuntu.tail8a4639.ts.net (no port) instead of
+# http://<ip>:8000 — real cert, no "Not Secure", and PWA-install becomes possible.
+
+ubuntu.tail8a4639.ts.net {
+	reverse_proxy 127.0.0.1:8000
+	tls {
+		get_certificate tailscale
+	}
+}

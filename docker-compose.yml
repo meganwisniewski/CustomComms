@@ -23,5 +23,25 @@ services:
     volumes:
       - hub-data:/data
 
+  # HTTPS + post-quantum-hybrid TLS front. Terminates TLS with a Tailscale-issued
+  # cert and reverse-proxies to the hub on :8000. Recent Caddy (Go 1.24+)
+  # negotiates X25519MLKEM768 (hybrid post-quantum key exchange) with modern
+  # browsers automatically. Host networking so it can reach the hub and the
+  # local tailscaled socket (for the cert). Adding this does NOT disturb the
+  # hub's own :8000 — if the cert isn't ready yet, plain :8000 still works.
+  caddy:
+    image: caddy:2.10
+    container_name: customcomms-caddy
+    restart: unless-stopped
+    network_mode: host
+    init: true
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+      - /var/run/tailscale:/var/run/tailscale   # tailscaled socket, for the TLS cert
+
 volumes:
   hub-data:
+  caddy-data:
+  caddy-config:
