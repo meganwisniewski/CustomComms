@@ -18,6 +18,12 @@ class Settings(BaseSettings):
     hub_backoff_base_seconds: float = 5.0    # first retry delay
     hub_backoff_max_seconds: float = 300.0   # cap; a sleeping Mac is retried at this cadence
 
+    # Passkey (WebAuthn) authentication. Auth turns ON only when auth_rp_id is set
+    # (so the app stays reachable on the tailnet until you deliberately enable it).
+    auth_rp_id: str = ""                 # the HTTPS hostname, e.g. "ubuntu.tailXXXX.ts.net"
+    auth_origin: str = ""                # full origin; defaults to https://<auth_rp_id>
+    auth_setup_token: str = ""           # one-time secret to register the first passkey
+
     # iMessage / BlueBubbles
     bluebubbles_url: str = ""
     bluebubbles_password: str = ""

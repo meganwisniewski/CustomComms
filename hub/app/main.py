@@ -22,9 +22,12 @@ from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
-from . import db, people as people_svc, suggest
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+
+from . import auth, db, people as people_svc, suggest
 from .channels.registry import registry
 from .config import settings
+from .login_page import LOGIN_HTML
 from .convo import clean_contact, clean_conversation, clean_message, contacts_map, resolve_handle
 from .delivery import deliver
 from .schemas import (
@@ -175,6 +178,131 @@ def require_token(x_hub_token: str | None = Header(default=None)) -> None:
     """Guard write endpoints with a shared token when one is configured."""
     if settings.hub_api_token and x_hub_token != settings.hub_api_token:
         raise HTTPException(status_code=401, detail="invalid or missing X-Hub-Token")
+
+
+# --------------------------------------------------------------------------- #
+# Passkey (WebAuthn) authentication
+# --------------------------------------------------------------------------- #
+# Paths reachable without a session. Everything else needs one once auth is on.
+_AUTH_OPEN = ("/health", "/login", "/auth")
+_SESSION_COOKIE_KW = dict(httponly=True, secure=True, samesite="lax", path="/")
+
+
+@app.middleware("http")
+async def auth_gate(request: Request, call_next):
+    """When auth is enabled, require a valid session for everything except the
+    login page, the auth endpoints and /health. Unauthenticated page loads are
+    redirected to /login; API calls get a 401."""
+    if not auth.enabled():
+        return await call_next(request)
+    path = request.url.path
+    if path == "/health" or path == "/login" or path.startswith("/auth/"):
+        return await call_next(request)
+    if auth.is_authed(request.cookies.get(auth.SESSION_COOKIE)):
+        return await call_next(request)
+    accepts_html = "text/html" in request.headers.get("accept", "")
+    if request.method in ("GET", "HEAD") and accepts_html:
+        return RedirectResponse("/login", status_code=302)
+    return JSONResponse({"detail": "authentication required"}, status_code=401)
+
+
+@app.get("/login", include_in_schema=False)
+async def login_page() -> HTMLResponse:
+    return HTMLResponse(LOGIN_HTML)
+
+
+@app.get("/auth/status")
+async def auth_status(request: Request) -> dict:
+    return {
+        "enabled": auth.enabled(),
+        "authenticated": auth.is_authed(request.cookies.get(auth.SESSION_COOKIE)),
+        "has_credentials": auth.has_credentials(),
+    }
+
+
+def _authorize_setup(request: Request, setup_token: str | None) -> None:
+    """Registering a passkey requires either an existing session or the setup token."""
+    if auth.is_authed(request.cookies.get(auth.SESSION_COOKIE)):
+        return
+    if auth.setup_token_ok(setup_token):
+        return
+    raise HTTPException(status_code=401, detail="setup code required")
+
+
+@app.post("/auth/register/options")
+async def auth_register_options(
+    request: Request, x_setup_token: str | None = Header(default=None)
+) -> Response:
+    if not auth.enabled():
+        raise HTTPException(status_code=404, detail="auth not enabled")
+    _authorize_setup(request, x_setup_token)
+    options_json, challenge = auth.registration_options()
+    resp = Response(content=options_json, media_type="application/json")
+    resp.set_cookie(auth.CHALLENGE_COOKIE, auth.seal_challenge(challenge),
+                    max_age=auth.CHALLENGE_TTL, **_SESSION_COOKIE_KW)
+    return resp
+
+
+@app.post("/auth/register/verify")
+async def auth_register_verify(
+    request: Request, x_setup_token: str | None = Header(default=None)
+) -> Response:
+    if not auth.enabled():
+        raise HTTPException(status_code=404, detail="auth not enabled")
+    _authorize_setup(request, x_setup_token)
+    challenge = auth.open_challenge(request.cookies.get(auth.CHALLENGE_COOKIE))
+    if not challenge:
+        raise HTTPException(status_code=400, detail="challenge expired; try again")
+    body = await request.json()
+    label = str(body.pop("label", "passkey"))[:40]
+    try:
+        auth.verify_registration(body, challenge, label=label)
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(status_code=400, detail=f"registration failed: {e}")
+    resp = JSONResponse({"ok": True})
+    resp.set_cookie(auth.SESSION_COOKIE, auth.new_session(),
+                    max_age=auth.SESSION_TTL, **_SESSION_COOKIE_KW)
+    resp.delete_cookie(auth.CHALLENGE_COOKIE, path="/")
+    return resp
+
+
+@app.post("/auth/login/options")
+async def auth_login_options(request: Request) -> Response:
+    if not auth.enabled():
+        raise HTTPException(status_code=404, detail="auth not enabled")
+    if not auth.has_credentials():
+        raise HTTPException(status_code=400, detail="no passkeys registered yet")
+    options_json, challenge = auth.authentication_options()
+    resp = Response(content=options_json, media_type="application/json")
+    resp.set_cookie(auth.CHALLENGE_COOKIE, auth.seal_challenge(challenge),
+                    max_age=auth.CHALLENGE_TTL, **_SESSION_COOKIE_KW)
+    return resp
+
+
+@app.post("/auth/login/verify")
+async def auth_login_verify(request: Request) -> Response:
+    if not auth.enabled():
+        raise HTTPException(status_code=404, detail="auth not enabled")
+    challenge = auth.open_challenge(request.cookies.get(auth.CHALLENGE_COOKIE))
+    if not challenge:
+        raise HTTPException(status_code=400, detail="challenge expired; try again")
+    body = await request.json()
+    try:
+        auth.verify_authentication(body, challenge)
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(status_code=401, detail=f"sign-in failed: {e}")
+    resp = JSONResponse({"ok": True})
+    resp.set_cookie(auth.SESSION_COOKIE, auth.new_session(),
+                    max_age=auth.SESSION_TTL, **_SESSION_COOKIE_KW)
+    resp.delete_cookie(auth.CHALLENGE_COOKIE, path="/")
+    return resp
+
+
+@app.post("/auth/logout")
+async def auth_logout() -> Response:
+    resp = JSONResponse({"ok": True})
+    resp.delete_cookie(auth.SESSION_COOKIE, path="/")
+    return resp
 
 
 def _imessage():

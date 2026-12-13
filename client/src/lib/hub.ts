@@ -16,9 +16,16 @@ function authHeaders(json = false): Record<string, string> {
   return h;
 }
 
+/** When the hub's passkey gate rejects us, bounce to the login page. */
+function on401(status: number): void {
+  if (status === 401 && typeof window !== "undefined" && window.location.pathname !== "/login") {
+    window.location.href = "/login";
+  }
+}
+
 async function getJSON<T>(path: string): Promise<T> {
-  const r = await fetch(BASE + path, { headers: authHeaders() });
-  if (!r.ok) throw new Error(`GET ${path} -> HTTP ${r.status}: ${await r.text().catch(() => "")}`);
+  const r = await fetch(BASE + path, { headers: authHeaders(), credentials: "include" });
+  if (!r.ok) { on401(r.status); throw new Error(`GET ${path} -> HTTP ${r.status}: ${await r.text().catch(() => "")}`); }
   return r.json() as Promise<T>;
 }
 
@@ -26,9 +33,10 @@ async function postJSON<T>(path: string, body: unknown): Promise<T> {
   const r = await fetch(BASE + path, {
     method: "POST",
     headers: authHeaders(true),
+    credentials: "include",
     body: JSON.stringify(body),
   });
-  if (!r.ok) throw new Error(`POST ${path} -> HTTP ${r.status}: ${await r.text().catch(() => "")}`);
+  if (!r.ok) { on401(r.status); throw new Error(`POST ${path} -> HTTP ${r.status}: ${await r.text().catch(() => "")}`); }
   return r.json() as Promise<T>;
 }
 
@@ -36,9 +44,10 @@ async function putJSON<T>(path: string, body: unknown): Promise<T> {
   const r = await fetch(BASE + path, {
     method: "PUT",
     headers: authHeaders(true),
+    credentials: "include",
     body: JSON.stringify(body),
   });
-  if (!r.ok) throw new Error(`PUT ${path} -> HTTP ${r.status}: ${await r.text().catch(() => "")}`);
+  if (!r.ok) { on401(r.status); throw new Error(`PUT ${path} -> HTTP ${r.status}: ${await r.text().catch(() => "")}`); }
   return r.json() as Promise<T>;
 }
 
@@ -134,8 +143,8 @@ export const hub = {
     const fd = new FormData();
     fd.append("to", to);
     fd.append("file", file);
-    const r = await fetch(BASE + "/messages/attachment", { method: "POST", headers: authHeaders(), body: fd });
-    if (!r.ok) throw new Error(`attachment -> HTTP ${r.status}: ${await r.text().catch(() => "")}`);
+    const r = await fetch(BASE + "/messages/attachment", { method: "POST", headers: authHeaders(), credentials: "include", body: fd });
+    if (!r.ok) { on401(r.status); throw new Error(`attachment -> HTTP ${r.status}: ${await r.text().catch(() => "")}`); }
     return r.json();
   },
   newConversation: (address: string, message: string) =>
