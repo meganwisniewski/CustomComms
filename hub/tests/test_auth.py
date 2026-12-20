@@ -48,8 +48,8 @@ def test_session_tamper_rejected():
 
 
 def test_session_expiry():
-    expired = auth._sign({"sub": "owner", "exp": time.time() - 1})
-    assert auth._unsign(expired) is None
+    expired = auth._sign({"sub": "owner", "exp": time.time() - 1}, "session")
+    assert auth._unsign(expired, "session") is None
 
 
 def test_challenge_roundtrip():
@@ -57,6 +57,12 @@ def test_challenge_roundtrip():
     assert auth.open_challenge(sealed) == "abc123"
     assert auth.open_challenge(None) is None
     assert auth.open_challenge("nope") is None
+
+
+def test_cookie_types_not_interchangeable():
+    # Challenge cookies go to anonymous visitors, so must never act as sessions.
+    assert not auth.session_valid(auth.seal_challenge("abc123"))
+    assert auth.open_challenge(auth.new_session()) is None
 
 
 def test_setup_token():
@@ -119,6 +125,26 @@ def test_middleware_gate():
     client.cookies.set(auth.SESSION_COOKIE, auth.new_session())
     # /conversations will 503 (no real bridge) but must get PAST the auth gate.
     assert client.get("/conversations").status_code != 401
+
+
+def test_login_challenge_cannot_open_gate():
+    """Regression: replaying the public login challenge as a session was a full bypass."""
+    from fastapi.testclient import TestClient
+    from app import main
+
+    db.set_setting("webauthn_creds", [{"id": "AAAA", "public_key": "AAAA", "sign_count": 0}])
+    try:
+        anon = TestClient(main.app, base_url="https://hub.example.ts.net")
+        r = anon.post("/auth/login/options")
+        assert r.status_code == 200
+        replay = {"cookie": f"{auth.SESSION_COOKIE}={r.cookies[auth.CHALLENGE_COOKIE]}"}
+        attacker = TestClient(main.app, base_url="https://hub.example.ts.net")
+        assert attacker.get("/notify/prefs", headers=replay).status_code == 401
+        assert attacker.post("/auth/register/options", headers=replay).status_code == 401
+        good = {"cookie": f"{auth.SESSION_COOKIE}={auth.new_session()}"}
+        assert attacker.get("/notify/prefs", headers=good).status_code == 200
+    finally:
+        db.set_setting("webauthn_creds", [])
 
 
 if __name__ == "__main__":

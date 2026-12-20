@@ -78,13 +78,15 @@ def _unb64(s: str) -> bytes:
     return base64.urlsafe_b64decode(s + "=" * (-len(s) % 4))
 
 
-def _sign(payload: dict) -> str:
-    body = _b64(json.dumps(payload, separators=(",", ":")).encode())
+def _sign(payload: dict, typ: str) -> str:
+    """Sign ``payload`` for one purpose. ``typ`` is covered by the signature so a
+    challenge cookie (handed to anonymous visitors) can't be replayed as a session."""
+    body = _b64(json.dumps({**payload, "typ": typ}, separators=(",", ":")).encode())
     sig = _b64(hmac.new(_secret(), body.encode(), hashlib.sha256).digest())
     return f"{body}.{sig}"
 
 
-def _unsign(token: str | None) -> dict | None:
+def _unsign(token: str | None, typ: str) -> dict | None:
     if not token or "." not in token:
         return None
     body, sig = token.rsplit(".", 1)
@@ -95,6 +97,8 @@ def _unsign(token: str | None) -> dict | None:
         data = json.loads(_unb64(body))
     except (ValueError, TypeError):
         return None
+    if data.get("typ") != typ:
+        return None
     if float(data.get("exp", 0)) < time.time():
         return None
     return data
@@ -104,11 +108,11 @@ def _unsign(token: str | None) -> dict | None:
 # Sessions
 # --------------------------------------------------------------------------- #
 def new_session() -> str:
-    return _sign({"sub": "owner", "exp": time.time() + SESSION_TTL})
+    return _sign({"sub": "owner", "exp": time.time() + SESSION_TTL}, "session")
 
 
 def session_valid(cookie: str | None) -> bool:
-    return _unsign(cookie) is not None
+    return _unsign(cookie, "session") is not None
 
 
 def is_authed(cookie: str | None) -> bool:
@@ -122,11 +126,11 @@ def is_authed(cookie: str | None) -> bool:
 # Challenge cookie (stateless: the signed challenge rides in a short-lived cookie)
 # --------------------------------------------------------------------------- #
 def seal_challenge(challenge_b64: str) -> str:
-    return _sign({"c": challenge_b64, "exp": time.time() + CHALLENGE_TTL})
+    return _sign({"c": challenge_b64, "exp": time.time() + CHALLENGE_TTL}, "challenge")
 
 
 def open_challenge(cookie: str | None) -> str | None:
-    data = _unsign(cookie)
+    data = _unsign(cookie, "challenge")
     return data.get("c") if data else None
 
 
