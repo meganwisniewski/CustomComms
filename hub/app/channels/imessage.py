@@ -12,12 +12,15 @@ screen/bubble effects, subjects, and tapbacks — require the Private API
 """
 from __future__ import annotations
 
+import logging
 import urllib.parse
 
 import httpx
 
 from ..config import settings
 from .base import Channel, InboundMessage, SendResult
+
+log = logging.getLogger("hub.imessage")
 
 # Friendly effect name -> Apple effect identifier. Callers may also pass a raw
 # "com.apple.*" identifier, which is used as-is.
@@ -49,7 +52,12 @@ class IMessageChannel(Channel):
     name = "imessage"
 
     def __init__(self) -> None:
-        self.base_url = settings.bluebubbles_url.rstrip("/")
+        # Primary = the Mac's Tailscale address (encrypted). Optional fallback =
+        # its home-network address, used only while the primary is unreachable
+        # (e.g. Tailscale on the Mac dropped but the Mac and BlueBubbles are up).
+        self.primary_url = settings.bluebubbles_url.rstrip("/")
+        self.fallback_url = settings.bluebubbles_fallback_url.rstrip("/")
+        self.base_url = self.primary_url
         self.password = settings.bluebubbles_password
         self.default_guid = settings.bluebubbles_default_guid
 
@@ -295,15 +303,36 @@ class IMessageChannel(Channel):
     async def list_contacts(self) -> list[dict]:
         return await self._get("/api/v1/contact") or []
 
-    async def health(self) -> str:
-        if not self.configured:
-            return "unconfigured"
+    async def _ping(self, base: str) -> str:
         try:
             async with httpx.AsyncClient(timeout=5.0) as client:
-                resp = await client.get(f"{self.base_url}/api/v1/ping", params=self._params())
+                resp = await client.get(f"{base}/api/v1/ping", params=self._params())
             return "ok" if resp.status_code == 200 else f"http {resp.status_code}"
         except httpx.HTTPError as exc:
             return f"unreachable: {exc}"
+
+    async def health(self) -> str:
+        """Ping the bridge, failing over between the Tailscale (primary) and
+        home-network (fallback) addresses. Runs every minute from the bridge
+        monitor, so a switch happens within about a minute either way."""
+        if not self.configured:
+            return "unconfigured"
+        if not self.fallback_url:
+            return await self._ping(self.base_url)
+        # Prefer the encrypted primary whenever it answers.
+        primary = await self._ping(self.primary_url)
+        if primary == "ok":
+            if self.base_url != self.primary_url:
+                log.warning("bluebubbles: primary address reachable again; switching back")
+                self.base_url = self.primary_url
+            return "ok"
+        fallback = await self._ping(self.fallback_url)
+        if fallback == "ok":
+            if self.base_url != self.fallback_url:
+                log.warning("bluebubbles: primary unreachable (%s); using home-network fallback", primary)
+                self.base_url = self.fallback_url
+            return "ok"
+        return primary
 
     def parse_inbound(self, payload: dict) -> InboundMessage | None:
         # BlueBubbles webhook: {"type": "new-message", "data": {...}}

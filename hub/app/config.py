@@ -27,6 +27,9 @@ class Settings(BaseSettings):
     # iMessage / BlueBubbles
     bluebubbles_url: str = ""
     bluebubbles_password: str = ""
+    # Optional home-network address of the same BlueBubbles server, used only
+    # while bluebubbles_url (Tailscale) is unreachable. e.g. http://192.168.12.198:1234
+    bluebubbles_fallback_url: str = ""
     bluebubbles_default_guid: str = ""
 
     # ntfy
