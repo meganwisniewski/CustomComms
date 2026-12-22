@@ -280,4 +280,61 @@ img { max-width: 100%; }
 .handled { width: 22px; height: 22px; flex: 0 0 auto; border-radius: 50%; border: 1px solid var(--border); background: transparent; color: var(--muted); font-size: 12px; line-height: 1; cursor: pointer; }
 .handled:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
 
+/* ---- phone layout (Sunsama-style: date header, bottom pill bar, thumb reach) ---- */
+.datehead { display: none; }
+.fab { display: none; }
+
+@media (max-width: 640px) {
+  .app {
+    padding-inline: 14px;
+    padding-top: calc(12px + env(safe-area-inset-top, 0px));
+    /* room for the floating bar so the last row never hides under it */
+    padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px));
+  }
+  .brand, .newbtn { display: none; }
+  .datehead { display: block; margin-right: auto; min-width: 0; }
+  .datehead h1 { font-size: 30px; font-weight: 800; line-height: 1.1; }
+  .datehead .dhdate { font-size: 15px; color: var(--muted); margin-top: 2px; }
+  .topbar { align-items: flex-start; flex-wrap: nowrap; }
+  .controls { flex-wrap: nowrap; gap: 6px; padding-top: 4px; }
+  .calmbtn .lbl { display: none; }
+  .calmbtn { width: 37px; height: 37px; padding: 0; justify-content: center; font-size: 15px; }
+
+  /* the four views become a floating pill at the bottom */
+  .views {
+    position: fixed; z-index: 30; margin: 0;
+    left: 14px; right: 86px; bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+    border-radius: 999px; padding: 5px; gap: 2px; overflow: visible;
+    background: color-mix(in srgb, var(--surface) 90%, transparent);
+    -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, .38);
+  }
+  .views button {
+    min-width: 0; flex-direction: column; gap: 1px; padding: 7px 2px 6px;
+    font-size: 10.5px; border-radius: 999px;
+  }
+  .views .ic { font-size: 18px; line-height: 1.1; }
+
+  .fab {
+    display: grid; place-items: center; position: fixed; z-index: 30;
+    right: 14px; bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+    width: 60px; height: 60px; border-radius: 50%; border: 0; cursor: pointer;
+    background: var(--accent); color: var(--accent-fg); font-size: 30px; line-height: 1;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, .38);
+  }
+
+  /* calm single column: roomier rows, big touch targets */
+  .lanes { gap: 16px; }
+  .lane { border-radius: 16px; }
+  .lrow { padding: 13px 14px; min-height: 66px; gap: 12px; }
+  .lrow .nm { font-size: 15px; }
+  .lrow .sn { font-size: 13px; }
+  .lanetools { margin-bottom: 14px; }
+  .lanesearch { min-width: 0; max-width: none; }
+
+  /* "Live. Connected" is noise on a phone; problems still show. */
+  .foot .live { display: none; }
+  .foot { margin-top: 18px; }
+}
+
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

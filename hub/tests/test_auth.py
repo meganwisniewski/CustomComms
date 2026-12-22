@@ -188,6 +188,22 @@ def test_access_log_redacts_token():
     assert "abc123" not in rec.getMessage() and "token=<redacted>&x=1" in rec.getMessage()
 
 
+def test_install_assets_public_but_only_for_reads():
+    """Phones fetch the manifest/icons without the session cookie; nothing else opens up."""
+    import mimetypes
+    from fastapi.testclient import TestClient
+    from app import main
+
+    c = TestClient(main.app, base_url="https://hub.example.ts.net")
+    for path in ("/manifest.webmanifest", "/apple-touch-icon.png", "/icon-192.png", "/icon.svg"):
+        # Past the gate: 200 with a built client, 404 in tests (no client_dist), never 401.
+        assert c.get(path).status_code != 401, path
+        assert c.post(path).status_code == 401, path
+    assert c.get("/icon-999.png").status_code == 401
+    assert c.get("/manifest.webmanifest.bak").status_code == 401
+    assert mimetypes.guess_type("x.webmanifest")[0] == "application/manifest+json"
+
+
 if __name__ == "__main__":
     failures = 0
     for _name in sorted(n for n in dict(globals()) if n.startswith("test_")):

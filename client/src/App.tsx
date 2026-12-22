@@ -29,6 +29,7 @@ export function App() {
   const bridgeOk = useStore((s) => s.bridgeOk);
   const status = useStore((s) => s.status);
   const error = useStore((s) => s.error);
+  const setComposing = useStore((s) => s.setComposing);
 
   useEffect(() => {
     const r = document.documentElement;
@@ -77,12 +78,16 @@ export function App() {
           {status === "loading" && "Connecting to your hub…"}
           {status === "error" && `Can't reach the hub — ${error}`}
           {status === "ready" && (
-            <>
+            <span className="live">
               <b>Live.</b> Connected to your hub.
-            </>
+            </span>
           )}
           {status === "idle" && "Starting…"}
         </p>
+        {/* Phones: compose button within thumb reach, beside the bottom view bar. */}
+        <button className="fab" onClick={() => setComposing(true)} aria-label="New conversation" title="New conversation">
+          +
+        </button>
       </div>
       <div className="overlay-root">
         <ConversationPanel />

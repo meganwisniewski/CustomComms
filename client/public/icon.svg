@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- CustomComms app icon: a calm speech bubble in Synthwave pink on deep purple.
+       Artwork stays inside the central 80% so it survives "maskable" cropping. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#34294F"/>
+      <stop offset="1" stop-color="#241B2F"/>
+    </linearGradient>
+    <linearGradient id="bubble" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FF5FC6"/>
+      <stop offset="1" stop-color="#F92AAD"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <path d="M256 128c-79.5 0-144 52.4-144 117 0 36.6 20.6 69.3 52.9 90.7L152 384l58.5-26.1c14.3 3.4 29.6 5.2 45.5 5.2 79.5 0 144-52.4 144-117s-64.5-118.1-144-118.1z"
+        fill="url(#bubble)"/>
+  <circle cx="206" cy="246" r="15" fill="#2A2139"/>
+  <circle cx="256" cy="246" r="15" fill="#2A2139"/>
+  <circle cx="306" cy="246" r="15" fill="#36F9F6"/>
+</svg>

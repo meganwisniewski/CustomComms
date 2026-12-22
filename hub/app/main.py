@@ -14,6 +14,7 @@ from __future__ import annotations
 import asyncio
 import hmac
 import logging
+import mimetypes
 import re
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
@@ -216,6 +217,12 @@ def require_token(x_hub_token: str | None = Header(default=None)) -> None:
 # --------------------------------------------------------------------------- #
 # Paths reachable without a session. Everything else needs one once auth is on.
 _AUTH_OPEN = ("/health", "/login", "/auth")
+# App-install assets: phones fetch these without the session cookie (and the
+# login page uses them), so they're served to everyone. Public, non-sensitive.
+_PUBLIC_ASSETS = frozenset({
+    "/manifest.webmanifest", "/icon.svg", "/icon-192.png", "/icon-512.png",
+    "/apple-touch-icon.png", "/favicon.svg",
+})
 _SESSION_COOKIE_KW = dict(httponly=True, secure=True, samesite="lax", path="/")
 
 
@@ -228,6 +235,8 @@ async def auth_gate(request: Request, call_next):
         return await call_next(request)
     path = request.url.path
     if path == "/health" or path == "/login" or path.startswith("/auth/"):
+        return await call_next(request)
+    if path in _PUBLIC_ASSETS and request.method in ("GET", "HEAD"):
         return await call_next(request)
     # Webhook senders (BlueBubbles) can't hold a browser session; they're
     # authenticated by the hub token inside inbound_webhook instead.
@@ -703,6 +712,8 @@ async def inbound_webhook(
 
 # Serve the built client at the root — registered LAST so every API route above
 # takes precedence. Present only in the Docker image (guarded for local/dev runs).
+# Python's mimetypes doesn't know .webmanifest; browsers want this type.
+mimetypes.add_type("application/manifest+json", ".webmanifest")
 _client_dist = Path(__file__).resolve().parent.parent / "client_dist"
 if _client_dist.is_dir():
     app.mount("/", StaticFiles(directory=str(_client_dist), html=True), name="client")

@@ -62,15 +62,18 @@
 }
 
 /* Calm mode: grayscale + lower contrast, iOS-style low stimulation.
-   Works on top of any theme — including Synthwave's neon. */
+   Works on top of any theme — including Synthwave's neon.
+   The filter goes on each section, not on .app / .overlay-root themselves: a
+   filter turns an element into the frame for its position:fixed children, which
+   would pin the phone bottom bar and the side panel to the wrong box. */
 :root[data-calm="on"] {
   --accent: #7E8A90;
   --accent-soft: color-mix(in srgb, #7E8A90 14%, transparent);
   --shadow: 0 0 0 1px var(--border);
   --shadow-lift: 0 0 0 1px var(--accent);
 }
-:root[data-calm="on"] .app,
-:root[data-calm="on"] .overlay-root {
+:root[data-calm="on"] .app > *,
+:root[data-calm="on"] .overlay-root > * {
   filter: saturate(0) contrast(0.94);
 }
 :root[data-calm="on"] * {

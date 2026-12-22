@@ -1,4 +1,5 @@
 import { useStore } from "../store/useStore";
+import { DateHeader } from "./DateHeader";
 
 // null = Synthwave (the default theme).
 const THEME_META = {
@@ -22,15 +23,16 @@ export function TopBar() {
           CustomComms<span className="dot">.</span>
         </h1>
       </div>
+      <DateHeader />
       <div className="controls">
-        <button className="btn" onClick={() => setComposing(true)} title="Start a new conversation">
+        <button className="btn newbtn" onClick={() => setComposing(true)} title="Start a new conversation">
           ✎ New
         </button>
         <button className="btn iconbtn" onClick={() => setNotifOpen(true)} aria-label="Notification settings" title="Notification settings">
           🔔
         </button>
-        <button className="btn" aria-pressed={calm} onClick={toggleCalm} title="Lower visual stimulation">
-          ◖ Calm
+        <button className="btn calmbtn" aria-pressed={calm} onClick={toggleCalm} title="Lower visual stimulation" aria-label="Calm mode">
+          ◐<span className="lbl"> Calm</span>
         </button>
         <button className="btn iconbtn" onClick={toggleTheme} aria-label={tm.title} title={tm.title}>
           {tm.glyph}
