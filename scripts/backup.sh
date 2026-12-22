@@ -11,6 +11,7 @@
 # One-time setup on the Pi:
 #   sudo apt install age
 #   scripts/backup-keygen.sh        # creates the key; save the printed secret
+#   scripts/dropbox-auth.sh         # optional: off-device copies to a Dropbox app folder
 #   crontab -e                      # add:
 #   17 3 * * * flock -n /tmp/customcomms-backup.lock /home/ubuntu/customcomms/scripts/backup.sh >> /home/ubuntu/customcomms-backups/backup.log 2>&1
 #
@@ -55,3 +56,21 @@ trap - EXIT
 # Retain the most recent $KEEP backups.
 ls -1t "$DEST"/hub-*.db.gz.age 2>/dev/null | tail -n +$((KEEP + 1)) | xargs -r rm -f
 echo "$(date -Is) backup -> $OUT ($(du -h "$OUT" | cut -f1))"
+
+# Off-device copy to Dropbox (an app-folder-only app; see scripts/dropbox-auth.sh).
+# `copy`, not `sync`: anything missing remotely is uploaded, but losing the local
+# folder never deletes the Dropbox copies. Then keep the $KEEP newest there too
+# (names sort by timestamp).
+REMOTE="${BACKUP_REMOTE:-dropbox-backup}"
+if rclone listremotes 2>/dev/null | grep -qx "$REMOTE:"; then
+  if rclone copy "$DEST" "$REMOTE:" --include 'hub-*.db.gz.age' --retries 3; then
+    rclone lsf "$REMOTE:" --files-only --include 'hub-*.db.gz.age' | sort | head -n -"$KEEP" \
+      | while read -r f; do rclone deletefile "$REMOTE:$f"; done
+    echo "$(date -Is) offsite -> $REMOTE: ($(rclone lsf "$REMOTE:" --files-only --include 'hub-*.db.gz.age' | wc -l) copies)"
+  else
+    echo "$(date -Is) offsite FAILED: could not upload to $REMOTE:" >&2
+    exit 1
+  fi
+else
+  echo "$(date -Is) offsite skipped: no '$REMOTE' remote. Run scripts/dropbox-auth.sh" >&2
+fi
