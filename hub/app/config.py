@@ -34,7 +34,12 @@ class Settings(BaseSettings):
     ntfy_token: str = ""
     ntfy_topic: str = ""                      # topic for push notifications; empty = off
 
-    # Notifications / monitoring (all no-ops unless ntfy_topic is set)
+    # Home Assistant (push via the HA companion app). Preferred over ntfy when set.
+    ha_url: str = ""                          # e.g. http://192.168.12.229:8123
+    ha_token: str = ""                        # long-lived access token
+    ha_notify_target: str = ""                # notify service, e.g. mobile_app_megs_iphone_baby
+
+    # Notifications / monitoring (no-ops unless a notification target is set)
     notify_on_inbound: bool = True            # push when a new iMessage arrives
     bridge_alerts: bool = True                # push when the iMessage bridge goes down / recovers
     bridge_check_interval_seconds: float = 60.0

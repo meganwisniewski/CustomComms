@@ -125,21 +125,34 @@ def _should_notify(chat_guid: str | None) -> bool:
     return True
 
 
-def _notify(body: str, title: str | None = None) -> None:
-    """Queue a push notification to the configured ntfy topic (no-op if unset)."""
+def _notify_target() -> tuple[str, str] | None:
+    """(channel, recipient) for push notifications: Home Assistant if configured,
+    else ntfy, else None."""
+    ha = settings.ha_notify_target.strip()
+    if ha and registry.get("homeassistant") is not None:
+        return "homeassistant", ha
     topic = settings.ntfy_topic.strip()
-    if not topic or registry.get("ntfy") is None:
+    if topic and registry.get("ntfy") is not None:
+        return "ntfy", topic
+    return None
+
+
+def _notify(body: str, title: str | None = None) -> None:
+    """Queue a push notification (no-op if no target is configured)."""
+    target = _notify_target()
+    if target is None:
         return
+    channel, peer = target
     try:
-        db.enqueue(channel="ntfy", peer=topic, body=(body[:400] or " "), title=title)
+        db.enqueue(channel=channel, peer=peer, body=(body[:400] or " "), title=title)
     except Exception:
-        log.exception("failed to enqueue ntfy notification")
+        log.exception("failed to enqueue %s notification", channel)
 
 
 async def bridge_monitor_loop() -> None:
     """Watch the iMessage bridge and push an alert when it goes down / recovers."""
     ch = registry.get("imessage")
-    if ch is None or not settings.bridge_alerts or not settings.ntfy_topic.strip():
+    if ch is None or not settings.bridge_alerts or _notify_target() is None:
         return
     prev_ok: bool | None = None
     while True:
@@ -674,7 +687,7 @@ async def inbound_webhook(
         body=inbound.body,
         provider_id=inbound.provider_id,
     )
-    # Push a notification for an inbound iMessage (no-op unless ntfy_topic is set),
+    # Push a notification for an inbound iMessage (no-op unless a target is set),
     # subject to the user's notification preferences (off / quiet hours / muted chat).
     if settings.notify_on_inbound and channel_name == "imessage" and _should_notify(inbound.chat_guid):
         name = inbound.peer or "Someone"

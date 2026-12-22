@@ -3,10 +3,12 @@ from __future__ import annotations
 
 from ..config import settings
 from .base import Channel
+from .homeassistant import HomeAssistantChannel
 from .imessage import IMessageChannel
 from .ntfy import NtfyChannel
 
 _BUILDERS = {
+    "homeassistant": HomeAssistantChannel,
     "imessage": IMessageChannel,
     "ntfy": NtfyChannel,
 }
