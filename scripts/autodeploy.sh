@@ -18,12 +18,16 @@ cd "$(cd "$(dirname "$0")/.." && pwd)"   # repo root
 git fetch --quiet origin "$BRANCH"
 LOCAL="$(git rev-parse HEAD)"
 REMOTE="$(git rev-parse "origin/$BRANCH")"
-[ "$LOCAL" = "$REMOTE" ] && exit 0   # already up to date — nothing to do
+# Deploy only when origin has commits we lack. A local commit not yet pushed
+# (HEAD ahead of origin) must not trigger a rebuild every minute.
+git merge-base --is-ancestor "$REMOTE" HEAD && exit 0
 
 echo "$(date -Is) deploying ${LOCAL:0:7} -> ${REMOTE:0:7}"
 git checkout --quiet "$BRANCH"
 git pull --ff-only --quiet origin "$BRANCH"
-docker compose up -d --build
+# Rebuild the hub only: the Caddy service stays stopped while Tailscale Funnel
+# owns :443 (a bare `up` would restart it into a bind-failure loop).
+docker compose up -d --build hub
 echo "$(date -Is) deploy done"
 
 # auto-deploy pipeline test: 2026-12-02T20:44Z
