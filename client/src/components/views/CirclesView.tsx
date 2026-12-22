@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "../../store/useStore";
 import { Avatar } from "../Avatar";
+import { CirclePicker } from "../CirclePicker";
+import { placedPeople } from "../../lib/circles";
 import type { Ring } from "../../types";
 
 interface NodePos {
@@ -23,7 +25,9 @@ export function CirclesView() {
   const setCirclePos = useStore((s) => s.setCirclePos);
   const openContact = useStore((s) => s.openContact);
   const contacts = useStore((s) => s.contacts);
-  const PEOPLE = useMemo(() => contacts.filter((c) => c.lane === "people"), [contacts]);
+  // Opt-in: only people the user has added appear on the dial.
+  const PEOPLE = useMemo(() => placedPeople(contacts, circlePos), [contacts, circlePos]);
+  const [picking, setPicking] = useState(false);
 
   const [dims, setDims] = useState({ w: 0, h: 0 });
   const [positions, setPositions] = useState<NodePos[]>([]);
@@ -50,7 +54,7 @@ export function CirclesView() {
     const rs = radii(R);
     const next: NodePos[] = [];
     ([1, 2, 3] as Ring[]).forEach((level) => {
-      const grp = PEOPLE.filter((c) => (circlePos[c.id]?.c ?? c.closeness) === level);
+      const grp = PEOPLE.filter((c) => circlePos[c.id]?.c === level);
       grp.forEach((c, idx) => {
         const r = rs[level - 1];
         // Evenly distribute around the ring; dragging changes the ring, not the angle.
@@ -144,8 +148,16 @@ export function CirclesView() {
   return (
     <>
       <div className="subcap">
-        Sweep across the dial to magnify a face; tap to open; drag a face in or out to change its ring.
+        {PEOPLE.length
+          ? "Sweep across the dial to magnify a face; tap to open; drag a face in or out to change its ring."
+          : "Your circles are empty. Add the people you want to keep close."}
       </div>
+      <div className="circletools">
+        <button className="btn" onClick={() => setPicking(true)}>
+          ＋ {PEOPLE.length ? "Add or remove people" : "Add people"}
+        </button>
+      </div>
+      {picking && <CirclePicker onClose={() => setPicking(false)} />}
       <div
         className="circles"
         ref={ref}

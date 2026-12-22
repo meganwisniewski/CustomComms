@@ -57,6 +57,7 @@ interface AppState {
   setAvatar: (id: string, emoji: string) => void;
   setCirclePos: (id: string, pos: CirclePos) => void;
   setRing: (id: string, ring: Ring) => void;
+  removeFromCircles: (id: string) => void;
   getBoard: () => Group[];
   setBoard: (groups: Group[]) => void;
   moveToGroup: (id: string, groupName: string) => void;
@@ -200,6 +201,12 @@ export const useStore = create<AppState>()(
         set((s) => ({
           circlePos: { ...s.circlePos, [id]: { c: ring, a: s.circlePos[id]?.a ?? -Math.PI / 2 } },
         })),
+      removeFromCircles: (id) =>
+        set((s) => {
+          const next = { ...s.circlePos };
+          delete next[id];
+          return { circlePos: next };
+        }),
 
       getBoard: () => normalizeBoard(get().board, people(get().contacts)),
       setBoard: (groups) => set({ board: groups }),

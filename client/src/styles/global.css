@@ -280,6 +280,28 @@ img { max-width: 100%; }
 .handled { width: 22px; height: 22px; flex: 0 0 auto; border-radius: 50%; border: 1px solid var(--border); background: transparent; color: var(--muted); font-size: 12px; line-height: 1; cursor: pointer; }
 .handled:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
 
+/* ---- circles: opt-in picker ---- */
+.circletools { display: flex; justify-content: center; margin-top: 10px; }
+.sheet {
+  position: fixed; z-index: 60; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: min(480px, calc(100% - 24px)); max-height: min(640px, calc(100% - 48px));
+  background: var(--surface); border: 1px solid var(--border); border-radius: 18px;
+  box-shadow: var(--shadow-lift); padding: 16px; display: flex; flex-direction: column; gap: 10px;
+}
+.pickerlist { overflow-y: auto; margin: 0 -6px; padding: 0 6px; display: flex; flex-direction: column; }
+.pickrow { display: flex; align-items: center; gap: 11px; padding: 10px 0; border-top: 1px solid var(--border); flex-wrap: wrap; }
+.pickrow:first-child { border-top: 0; }
+.pickname { font-weight: 600; font-size: 14.5px; flex: 1; min-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip {
+  font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; white-space: nowrap;
+  border: 1px solid var(--border); background: var(--surface-2); color: var(--muted);
+  border-radius: 999px; padding: 6px 12px;
+}
+.chip:hover { border-color: var(--accent); color: var(--fg); }
+.chip[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--fg); }
+.chip.quiet { background: transparent; }
+
 /* ---- phone layout (Sunsama-style: date header, bottom pill bar, thumb reach) ---- */
 .datehead { display: none; }
 .fab { display: none; }
@@ -331,6 +353,14 @@ img { max-width: 100%; }
   .lrow .sn { font-size: 13px; }
   .lanetools { margin-bottom: 14px; }
   .lanesearch { min-width: 0; max-width: none; }
+
+  /* picker slides up from the bottom like a native sheet */
+  .sheet {
+    top: auto; bottom: 0; transform: none; left: 0; width: 100%;
+    max-height: 86vh; border-radius: 20px 20px 0 0;
+    padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  }
+  .pickrow .chips { width: 100%; padding-left: 53px; }
 
   /* "Live. Connected" is noise on a phone; problems still show. */
   .foot .live { display: none; }
