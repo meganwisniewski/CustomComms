@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import asyncio
 import hmac
+import json
 import logging
 import mimetypes
 import re
@@ -381,6 +382,44 @@ async def get_notify_prefs() -> NotifyPrefs:
 async def set_notify_prefs(prefs: NotifyPrefs) -> NotifyPrefs:
     db.set_setting("notify_prefs", prefs.model_dump())
     return prefs
+
+
+# --------------------------------------------------------------------------- #
+# Client UI state shared across devices (circles, board, tags, ...)
+# --------------------------------------------------------------------------- #
+# Only these top-level keys are stored; device-specific things (open view,
+# theme, calm) stay in each browser.
+UI_STATE_KEYS = frozenset({"avatarOverrides", "circlePos", "board", "personMeta", "handledTurn"})
+UI_STATE_MAX_BYTES = 512 * 1024
+
+
+@app.get("/ui/state")
+async def get_ui_state() -> dict:
+    return db.get_setting("ui_state", {}) or {}
+
+
+@app.patch("/ui/state", dependencies=[Depends(require_token)])
+async def patch_ui_state(request: Request) -> dict:
+    """Merge the given top-level keys into the stored state (other keys untouched),
+    so two devices editing different things don't overwrite each other."""
+    raw = await request.body()
+    if len(raw) > UI_STATE_MAX_BYTES:
+        raise HTTPException(status_code=413, detail="ui state too large")
+    try:
+        patch = json.loads(raw or b"{}")
+    except ValueError:
+        raise HTTPException(status_code=400, detail="body must be JSON")
+    if not isinstance(patch, dict):
+        raise HTTPException(status_code=400, detail="body must be a JSON object")
+    unknown = set(patch) - UI_STATE_KEYS
+    if unknown:
+        raise HTTPException(status_code=400, detail=f"unknown keys: {', '.join(sorted(unknown))}")
+    state = db.get_setting("ui_state", {}) or {}
+    state.update(patch)
+    if len(json.dumps(state)) > UI_STATE_MAX_BYTES:
+        raise HTTPException(status_code=413, detail="ui state too large")
+    db.set_setting("ui_state", state)
+    return state
 
 
 @app.get("/channels", response_model=list[ChannelInfo])

@@ -213,6 +213,27 @@ def test_people_import_from_contacts():
     assert again["imported"] == 0
 
 
+def test_ui_state_shared_and_merged():
+    H = {"X-Hub-Token": "secret"}
+    db.set_setting("ui_state", {})
+    assert client.get("/ui/state").json() == {}
+    # Writes need the token.
+    assert client.patch("/ui/state", json={"circlePos": {}}).status_code == 401
+    # One device sets circles, another sets the board: both survive (key-level merge).
+    r = client.patch("/ui/state", json={"circlePos": {"a": {"c": 1, "a": 0}}}, headers=H)
+    assert r.status_code == 200
+    client.patch("/ui/state", json={"board": [{"name": "Family", "ids": ["a"]}]}, headers=H)
+    st = client.get("/ui/state").json()
+    assert st["circlePos"] == {"a": {"c": 1, "a": 0}} and st["board"][0]["name"] == "Family"
+    # Device-only or unexpected keys are refused; non-objects and junk too.
+    assert client.patch("/ui/state", json={"theme": "light"}, headers=H).status_code == 400
+    assert client.patch("/ui/state", json=[1, 2], headers=H).status_code == 400
+    assert client.patch("/ui/state", content=b"{nope", headers=H).status_code == 400
+    big = {"personMeta": {"x": {"notes": "a" * (600 * 1024)}}}
+    assert client.patch("/ui/state", json=big, headers=H).status_code == 413
+    assert "personMeta" not in client.get("/ui/state").json()
+
+
 if __name__ == "__main__":
     failures = 0
     for _name in sorted(n for n in dict(globals()) if n.startswith("test_")):
