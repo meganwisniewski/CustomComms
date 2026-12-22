@@ -24,6 +24,9 @@ const EMOJIS = [
   "💯","⭐","☀️","🌙","🌸","🍀","☕","🍕","🎂","🐶","🐱","📸","💬","✅","❓","❗",
 ];
 
+const isTouch = () =>
+  typeof window !== "undefined" && !!window.matchMedia?.("(pointer: coarse)").matches;
+
 export function ConversationPanel() {
   const id = useStore((s) => s.activeContactId);
   const contact = useStore((s) => s.contacts.find((x) => x.id === id));
@@ -358,17 +361,17 @@ export function ConversationPanel() {
             >
               😊
             </button>
-            <button
-              type="button"
+            {/* A <label> wrapping the input opens the picker natively. iPhone (esp. a
+                home-screen app) can ignore a script-triggered click on a hidden input. */}
+            <label
               className="fmt attach"
               title="Attach a photo, video, or file"
               aria-label="Attach a photo, video, or file"
               onMouseDown={(e) => e.preventDefault()}
-              onClick={() => fileRef.current?.click()}
             >
               📎
-            </button>
-            <input ref={fileRef} type="file" multiple hidden onChange={onPickFiles} />
+              <input ref={fileRef} className="visually-hidden" type="file" multiple onChange={onPickFiles} />
+            </label>
           </div>
           <div className="inputrow">
             <div
@@ -382,7 +385,9 @@ export function ConversationPanel() {
               suppressContentEditableWarning
               onInput={() => setEmpty(isBlank(editorRef.current?.innerHTML ?? ""))}
               onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
+                // Keyboard Enter sends (Shift+Enter = new line). On touch screens
+                // Enter is a new line; the ↑ button sends.
+                if (e.key === "Enter" && !e.shiftKey && !isTouch()) {
                   e.preventDefault();
                   send();
                 }

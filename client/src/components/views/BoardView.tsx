@@ -4,6 +4,9 @@ import { lastLine } from "../../lib/format";
 import { Avatar } from "../Avatar";
 import type { Contact } from "../../types";
 
+const canHover = () =>
+  typeof window !== "undefined" && !!window.matchMedia?.("(hover: hover)").matches;
+
 function Tile({ c }: { c: Contact }) {
   const open = useStore((s) => s.openContact);
   const [expanded, setExpanded] = useState(false);
@@ -37,6 +40,9 @@ function Tile({ c }: { c: Contact }) {
         className={"snippet" + (expanded ? " expanded" : "")}
         title="Click to expand / collapse"
         onClick={(e) => {
+          // Touch screens: the preview fills most of the tile, so a tap anywhere
+          // opens the conversation. Expanding the preview is a mouse-only extra.
+          if (!canHover()) return;
           e.stopPropagation(); // don't open the conversation — just expand
           setExpanded((x) => !x);
         }}
