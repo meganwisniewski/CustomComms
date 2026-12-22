@@ -147,6 +147,47 @@ def test_login_challenge_cannot_open_gate():
         db.set_setting("webauthn_creds", [])
 
 
+def test_webhooks_bypass_session_gate_but_need_token():
+    """BlueBubbles can't hold a session: /webhooks/* skips the passkey gate but
+    still requires the hub token."""
+    from fastapi.testclient import TestClient
+    from app import main
+
+    c = TestClient(main.app, base_url="https://hub.example.ts.net")
+    payload = {"type": "typing-indicator", "data": {}}  # ignored by the channel
+    url = f"/webhooks/{main.registry.names()[0]}"  # any enabled channel
+    assert c.post(url, json=payload).status_code == 401
+    assert c.post(url + "?token=wrong", json=payload).status_code == 401
+    ok = c.post(url + "?token=secret-for-signing", json=payload)
+    assert ok.status_code == 200, ok.text
+    hdr = c.post(url, json=payload, headers={"X-Hub-Token": "secret-for-signing"})
+    assert hdr.status_code == 200
+    # The rest of the app stays gated.
+    assert c.get("/conversations").status_code == 401
+
+
+def test_session_secret_independent_of_hub_token():
+    """Knowing HUB_API_TOKEN (it appears in webhook URLs) must not let anyone mint sessions."""
+    import base64, hashlib, hmac as _hmac, json as _json
+    from app.config import settings
+    body = base64.urlsafe_b64encode(_json.dumps(
+        {"sub": "owner", "exp": time.time() + 60, "typ": "session"}, separators=(",", ":")
+    ).encode()).decode().rstrip("=")
+    old_key = hashlib.sha256(b"customcomms-auth:" + settings.hub_api_token.encode()).digest()
+    sig = base64.urlsafe_b64encode(_hmac.new(old_key, body.encode(), hashlib.sha256).digest()).decode().rstrip("=")
+    assert not auth.session_valid(f"{body}.{sig}")
+    assert auth.session_valid(auth.new_session())
+
+
+def test_access_log_redacts_token():
+    import logging
+    from app import main
+    rec = logging.LogRecord("uvicorn.access", logging.INFO, "", 0, '%s - "%s %s HTTP/%s" %d',
+                            ("1.2.3.4:5", "POST", "/webhooks/imessage?token=abc123&x=1", "1.1", 200), None)
+    main._RedactTokenFilter().filter(rec)
+    assert "abc123" not in rec.getMessage() and "token=<redacted>&x=1" in rec.getMessage()
+
+
 if __name__ == "__main__":
     failures = 0
     for _name in sorted(n for n in dict(globals()) if n.startswith("test_")):

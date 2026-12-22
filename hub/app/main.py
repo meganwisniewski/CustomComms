@@ -12,7 +12,9 @@ these proxy and clean BlueBubbles' own data (which holds full history).
 from __future__ import annotations
 
 import asyncio
+import hmac
 import logging
+import re
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -47,6 +49,22 @@ from .schemas import (
 )
 
 log = logging.getLogger("hub")
+
+
+class _RedactTokenFilter(logging.Filter):
+    """Keep ?token=... (webhook auth) out of the access log."""
+
+    _re = re.compile(r"(token=)[^&\s]+")
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if isinstance(record.args, tuple):
+            record.args = tuple(
+                self._re.sub(r"\1<redacted>", a) if isinstance(a, str) else a for a in record.args
+            )
+        return True
+
+
+logging.getLogger("uvicorn.access").addFilter(_RedactTokenFilter())
 
 
 async def worker_loop() -> None:
@@ -197,6 +215,10 @@ async def auth_gate(request: Request, call_next):
         return await call_next(request)
     path = request.url.path
     if path == "/health" or path == "/login" or path.startswith("/auth/"):
+        return await call_next(request)
+    # Webhook senders (BlueBubbles) can't hold a browser session; they're
+    # authenticated by the hub token inside inbound_webhook instead.
+    if path.startswith("/webhooks/"):
         return await call_next(request)
     if auth.is_authed(request.cookies.get(auth.SESSION_COOKIE)):
         return await call_next(request)
@@ -631,7 +653,13 @@ async def inbound_webhook(
 ) -> dict:
     # Webhook senders (e.g. BlueBubbles) can't set custom headers, so accept the
     # token either in the X-Hub-Token header or as a ?token= query parameter.
-    if settings.hub_api_token and settings.hub_api_token not in (x_hub_token, token):
+    expected = settings.hub_api_token
+    if not expected:
+        # With passkey auth on, this route skips the session gate, so it must
+        # never be left open: refuse rather than accept unauthenticated posts.
+        if auth.enabled():
+            raise HTTPException(status_code=503, detail="HUB_API_TOKEN must be set to receive webhooks")
+    elif not any(t and hmac.compare_digest(t, expected) for t in (x_hub_token, token)):
         raise HTTPException(status_code=401, detail="invalid or missing token (X-Hub-Token header or ?token=)")
     channel = registry.get(channel_name)
     if channel is None:

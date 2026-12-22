@@ -61,12 +61,13 @@ def origin() -> str:
 # Signing (sessions + challenges share one secret)
 # --------------------------------------------------------------------------- #
 def _secret() -> bytes:
-    base = (settings.hub_api_token or "").strip()
+    """Signing key for sessions/challenges: a random secret kept in the DB and
+    used for nothing else (deliberately NOT the hub API token, which webhook
+    senders put in URLs and the client bundle carries)."""
+    base = db.get_setting("auth_secret", "")
     if not base:
-        base = db.get_setting("auth_secret", "")
-        if not base:
-            base = secrets.token_hex(32)
-            db.set_setting("auth_secret", base)
+        base = secrets.token_hex(32)
+        db.set_setting("auth_secret", base)
     return hashlib.sha256(b"customcomms-auth:" + base.encode()).digest()
 
 
