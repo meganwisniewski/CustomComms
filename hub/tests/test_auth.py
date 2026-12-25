@@ -204,6 +204,18 @@ def test_install_assets_public_but_only_for_reads():
     assert mimetypes.guess_type("x.webmanifest")[0] == "application/manifest+json"
 
 
+def test_cache_headers():
+    """App page never cached stale; hashed bundles cached for good."""
+    from fastapi.testclient import TestClient
+    from app import main
+
+    c = TestClient(main.app, base_url="https://hub.example.ts.net")
+    assert c.get("/manifest.webmanifest").headers.get("cache-control") == "no-cache"
+    assert c.get("/login").headers.get("cache-control") == "no-cache"
+    c.cookies.set(auth.SESSION_COOKIE, auth.new_session())
+    assert c.get("/assets/index-abc.js").headers.get("cache-control") == "public, max-age=31536000, immutable"
+
+
 if __name__ == "__main__":
     failures = 0
     for _name in sorted(n for n in dict(globals()) if n.startswith("test_")):

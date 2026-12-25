@@ -228,6 +228,22 @@ _SESSION_COOKIE_KW = dict(httponly=True, secure=True, samesite="lax", path="/")
 
 
 @app.middleware("http")
+async def cache_headers(request: Request, call_next):
+    """The app page must never be served stale (iPhone home-screen apps held on
+    to old builds); the hashed bundle files under /assets never change, so they
+    can be cached for good."""
+    resp = await call_next(request)
+    path = request.url.path
+    if path.startswith("/assets/"):
+        resp.headers.setdefault("Cache-Control", "public, max-age=31536000, immutable")
+    elif path in ("/", "/index.html", "/manifest.webmanifest", "/login") or (
+        resp.headers.get("content-type", "").startswith("text/html")
+    ):
+        resp.headers["Cache-Control"] = "no-cache"
+    return resp
+
+
+@app.middleware("http")
 async def auth_gate(request: Request, call_next):
     """When auth is enabled, require a valid session for everything except the
     login page, the auth endpoints and /health. Unauthenticated page loads are

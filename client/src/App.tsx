@@ -11,6 +11,7 @@ import { ConversationPanel } from "./components/ConversationPanel";
 import { NewConversation } from "./components/NewConversation";
 import { NotificationSettings } from "./components/NotificationSettings";
 import type { ViewId } from "./types";
+import { watchForUpdates } from "./lib/update";
 
 const VIEWS: Record<ViewId, FC> = {
   circles: CirclesView,
@@ -58,6 +59,9 @@ export function App() {
   useEffect(() => {
     loadNotifyPrefs();
   }, [loadNotifyPrefs]);
+
+  // Installed app: pick up new builds when returning to the foreground.
+  useEffect(() => watchForUpdates(), []);
 
   const ViewComp = VIEWS[view];
 
