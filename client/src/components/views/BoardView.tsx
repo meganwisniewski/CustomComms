@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { normalizeBoard, useStore } from "../../store/useStore";
 import { lastLine } from "../../lib/format";
 import { Avatar } from "../Avatar";
@@ -7,9 +8,42 @@ import type { Contact } from "../../types";
 const canHover = () =>
   typeof window !== "undefined" && !!window.matchMedia?.("(hover: hover)").matches;
 
-function Tile({ c }: { c: Contact }) {
+/** Phones can't drag: pick the category from chips instead. */
+function MoveSheet({ c, groups, current, onClose }: { c: Contact; groups: string[]; current: string; onClose: () => void }) {
+  const moveToGroup = useStore((s) => s.moveToGroup);
+  const root = document.querySelector(".overlay-root") ?? document.body;
+  // React bubbles clicks from a portal to its React parent (the tile), which
+  // would open the chat behind the sheet; stop them here.
+  return createPortal(
+    <div onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+      <div className="scrim" onClick={onClose} />
+      <div className="sheet" role="dialog" aria-label={`Move ${c.name} to a category`}>
+        <div className="nchead">
+          <div className="nctitle">Move {c.name}</div>
+          <button className="closex" onClick={onClose} aria-label="Cancel">✕</button>
+        </div>
+        <div className="chips movechips">
+          {groups.map((g) => (
+            <button
+              key={g}
+              className="chip"
+              aria-pressed={g === current}
+              onClick={() => { moveToGroup(c.id, g); onClose(); }}
+            >
+              {g}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>,
+    root,
+  );
+}
+
+function Tile({ c, group, groups }: { c: Contact; group: string; groups: string[] }) {
   const open = useStore((s) => s.openContact);
   const [expanded, setExpanded] = useState(false);
+  const [moving, setMoving] = useState(false);
   const ll = lastLine(c);
   return (
     <div
@@ -35,7 +69,16 @@ function Tile({ c }: { c: Contact }) {
           <div className="nm">{c.name}</div>
         </div>
         {c.unread && <span className="unread" />}
+        <button
+          className="tilemove"
+          aria-label={`Move ${c.name} to another category`}
+          title="Move to another category"
+          onClick={(e) => { e.stopPropagation(); setMoving(true); }}
+        >
+          ⇄
+        </button>
       </div>
+      {moving && <MoveSheet c={c} groups={groups} current={group} onClose={() => setMoving(false)} />}
       <div
         className={"snippet" + (expanded ? " expanded" : "")}
         title="Click to expand / collapse"
@@ -116,7 +159,7 @@ export function BoardView() {
             <div className="bgrid">
               {g.ids.map((id) => {
                 const c = byId[id];
-                return c ? <Tile key={id} c={c} /> : null;
+                return c ? <Tile key={id} c={c} group={g.name} groups={groups.map((x) => x.name)} /> : null;
               })}
             </div>
           </div>

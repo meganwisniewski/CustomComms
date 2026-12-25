@@ -132,6 +132,14 @@ img { max-width: 100%; }
 .att:first-child { margin-top: 0; }
 .att-img { display: block; max-width: 240px; max-height: 320px; width: auto; height: auto; border-radius: 12px; }
 .att-vid { display: block; max-width: 240px; max-height: 320px; border-radius: 12px; }
+.attimg { position: relative; display: block; }
+.attimg.loading, .attimg.error { width: min(240px, 100%); aspect-ratio: 3 / 4; border-radius: 12px; background: color-mix(in srgb, currentColor 10%, transparent); display: grid; place-items: center; }
+.attimg.loading .att-img, .attimg.error .att-img { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.attnote { font-size: 12px; opacity: .8; padding: 8px; text-align: center; }
+@media (prefers-reduced-motion: no-preference) {
+  .attimg.loading .attnote { animation: attpulse 1.6s ease-in-out infinite; }
+  @keyframes attpulse { 50% { opacity: .45; } }
+}
 .att-file { display: inline-block; padding: 7px 11px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border); color: var(--fg); font-size: 13px; text-decoration: none; }
 .att-file:hover { border-color: var(--accent); }
 
@@ -193,6 +201,13 @@ img { max-width: 100%; }
 .tile:active { cursor: grabbing; }
 @media (hover: hover) { .tile .snippet { cursor: zoom-in; } }
 .tile .snippet.expanded { -webkit-line-clamp: unset; overflow: visible; cursor: zoom-out; }
+
+/* move a tile to another category (phones can't drag) */
+.tilemove { margin-left: auto; flex: 0 0 auto; width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--border); background: transparent; color: var(--muted); font-size: 14px; cursor: pointer; }
+.tilemove:hover, .tilemove:focus-visible { border-color: var(--accent); color: var(--fg); }
+.tile .unread + .tilemove { margin-left: 8px; }
+.movechips { padding: 4px 0 6px; }
+.movechips .chip { font-size: 14px; padding: 9px 16px; }
 
 /* add / remove categories */
 .brm { margin-left: auto; width: 20px; height: 20px; line-height: 17px; border-radius: 50%; border: 1px solid var(--border); background: transparent; color: var(--faint); font-size: 14px; cursor: pointer; opacity: 0; transition: opacity .12s ease; }
