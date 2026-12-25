@@ -12,6 +12,7 @@ import { NewConversation } from "./components/NewConversation";
 import { NotificationSettings } from "./components/NotificationSettings";
 import type { ViewId } from "./types";
 import { watchForUpdates } from "./lib/update";
+import { startUiSync } from "./lib/uisync";
 
 const VIEWS: Record<ViewId, FC> = {
   circles: CirclesView,
@@ -62,6 +63,9 @@ export function App() {
 
   // Installed app: pick up new builds when returning to the foreground.
   useEffect(() => watchForUpdates(), []);
+
+  // Circles, board, tags and handled marks: the same on every device.
+  useEffect(() => startUiSync(), []);
 
   const ViewComp = VIEWS[view];
 

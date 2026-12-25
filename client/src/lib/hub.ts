@@ -40,6 +40,17 @@ async function postJSON<T>(path: string, body: unknown): Promise<T> {
   return r.json() as Promise<T>;
 }
 
+async function patchJSON<T>(path: string, body: unknown): Promise<T> {
+  const r = await fetch(BASE + path, {
+    method: "PATCH",
+    headers: authHeaders(true),
+    credentials: "include",
+    body: JSON.stringify(body),
+  });
+  if (!r.ok) { on401(r.status); throw new Error(`PATCH ${path} -> HTTP ${r.status}: ${await r.text().catch(() => "")}`); }
+  return r.json() as Promise<T>;
+}
+
 async function putJSON<T>(path: string, body: unknown): Promise<T> {
   const r = await fetch(BASE + path, {
     method: "PUT",
@@ -153,4 +164,7 @@ export const hub = {
     postJSON<{ ok: boolean; guid?: string }>(`/conversations/new`, { address, message }),
   notifyPrefs: () => getJSON<NotifyPrefs>(`/notify/prefs`),
   setNotifyPrefs: (p: NotifyPrefs) => putJSON<NotifyPrefs>(`/notify/prefs`, p),
+  /** Settings shared across devices (circles, board, tags…). */
+  uiState: () => getJSON<Record<string, unknown>>(`/ui/state`),
+  patchUiState: (patch: Record<string, unknown>) => patchJSON<Record<string, unknown>>(`/ui/state`, patch),
 };
