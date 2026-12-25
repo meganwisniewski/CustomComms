@@ -29,7 +29,11 @@ services:
   # browsers automatically. Host networking so it can reach the hub and the
   # local tailscaled socket (for the cert). Adding this does NOT disturb the
   # hub's own :8000 — if the cert isn't ready yet, plain :8000 still works.
+  # NOT started by default (profile "pq-tls"): Tailscale Funnel owns :443 and
+  # serves the public URL, so Caddy would only crash-loop on the port. Kept for
+  # an optional tailnet-only post-quantum front:  docker compose --profile pq-tls up -d caddy
   caddy:
+    profiles: ["pq-tls"]
     image: caddy:2.10
     container_name: customcomms-caddy
     restart: unless-stopped
