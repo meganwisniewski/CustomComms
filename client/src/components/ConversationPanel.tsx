@@ -24,6 +24,26 @@ const EMOJIS = [
   "💯","⭐","☀️","🌙","🌸","🍀","☕","🍕","🎂","🐶","🐱","📸","💬","✅","❓","❗",
 ];
 
+/** A photo in a bubble: calm placeholder while it loads, a note if it fails. */
+function AttImage({ src, alt }: { src: string; alt: string }) {
+  const [state, setState] = useState<"loading" | "ok" | "error">("loading");
+  return (
+    <span className={"attimg " + state}>
+      {state !== "ok" && (
+        <span className="attnote">{state === "loading" ? "Loading photo…" : "Photo didn’t load · tap to open"}</span>
+      )}
+      <img
+        className="att-img"
+        src={src}
+        alt={alt}
+        loading="lazy"
+        onLoad={() => setState("ok")}
+        onError={() => setState("error")}
+      />
+    </span>
+  );
+}
+
 const isTouch = () =>
   typeof window !== "undefined" && !!window.matchMedia?.("(pointer: coarse)").matches;
 
@@ -279,7 +299,7 @@ export function ConversationPanel() {
                     if (a.mime.startsWith("image/"))
                       return (
                         <a key={j} className="att" href={a.url} target="_blank" rel="noreferrer" onClick={stop}>
-                          <img className="att-img" src={a.url} alt={a.name || "image"} loading="lazy" />
+                          <AttImage src={a.thumb ?? a.url} alt={a.name || "image"} />
                         </a>
                       );
                     if (a.mime.startsWith("video/"))

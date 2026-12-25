@@ -66,6 +66,26 @@ def test_no_fallback_configured():
     assert ch.base_url == ch.primary_url
 
 
+def test_attachment_preview_width_passed_to_bluebubbles():
+    seen = {}
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        seen["width"] = req.url.params.get("width")
+        seen["path"] = req.url.raw_path.decode().split("?")[0]
+        return httpx.Response(200, content=b"img", headers={"content-type": "image/jpeg"})
+
+    ch = im.IMessageChannel()
+    im.httpx.AsyncClient = lambda **kw: _Real(transport=httpx.MockTransport(handler), **kw)
+    try:
+        body, ctype = asyncio.run(ch.download_attachment("at/1", width=720))
+        assert body == b"img" and ctype == "image/jpeg"
+        assert seen["width"] == "720" and seen["path"].endswith("/attachment/at%2F1/download")
+        asyncio.run(ch.download_attachment("at/1"))
+        assert seen["width"] is None
+    finally:
+        im.httpx.AsyncClient = _Real
+
+
 if __name__ == "__main__":
     failures = 0
     for _name in sorted(n for n in dict(globals()) if n.startswith("test_")):

@@ -289,13 +289,16 @@ class IMessageChannel(Channel):
             )
             return data or []
 
-    async def download_attachment(self, guid: str) -> tuple[bytes, str]:
+    async def download_attachment(self, guid: str, width: int | None = None) -> tuple[bytes, str]:
         """Fetch an attachment's bytes (+ content-type) from BlueBubbles so the
         hub can serve media same-origin to the client, keeping the password server-side."""
         enc = urllib.parse.quote(guid, safe="")
+        params = self._params()
+        if width:
+            params["width"] = str(width)   # BlueBubbles resizes images server-side
         async with httpx.AsyncClient(timeout=60.0) as client:
             resp = await client.get(
-                f"{self.base_url}/api/v1/attachment/{enc}/download", params=self._params()
+                f"{self.base_url}/api/v1/attachment/{enc}/download", params=params
             )
         resp.raise_for_status()
         return resp.content, resp.headers.get("content-type", "application/octet-stream")

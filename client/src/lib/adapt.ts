@@ -109,7 +109,13 @@ export function hubThreadToMessages(msgs: HubMessage[]): Message[] {
     };
     const atts = (m.attachments ?? []).filter((a) => a.guid);
     if (atts.length) {
-      msg.attachments = atts.map((a) => ({ url: attachmentUrl(a.guid), mime: a.mime, name: a.name }));
+      msg.attachments = atts.map((a) => ({
+        url: attachmentUrl(a.guid),
+        mime: a.mime,
+        name: a.name,
+        // Phone-sized preview (2x a bubble's width); tapping opens the original.
+        thumb: a.mime.startsWith("image/") ? `${attachmentUrl(a.guid)}?w=720` : undefined,
+      }));
     }
     out.push(msg);
     byGuid.set(m.guid, msg);

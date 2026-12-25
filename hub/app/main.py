@@ -638,17 +638,20 @@ async def suggest_reply(guid: str, steer: str | None = None, tzo: int = 0) -> Su
 
 
 @app.get("/attachments/{guid:path}")
-async def attachment(guid: str) -> Response:
+async def attachment(guid: str, w: int | None = None) -> Response:
     """Proxy an iMessage attachment's bytes so the client can show media
-    same-origin (keeps the BlueBubbles password server-side). Unauthenticated so
-    <img>/<video> can load it; the hub is only reachable over Tailscale anyway."""
+    same-origin (keeps the BlueBubbles password server-side). Behind the passkey
+    gate like everything else. `w` asks BlueBubbles for an image resized to that
+    width: a phone-sized preview loads far faster than the camera original."""
     ch = _imessage()
+    width = max(120, min(1600, w)) if w else None
     try:
-        content, ctype = await ch.download_attachment(guid)
+        content, ctype = await ch.download_attachment(guid, width=width)
     except httpx.HTTPError as exc:
         raise HTTPException(status_code=502, detail=f"attachment fetch failed: {exc}")
+    # An attachment never changes; keep it on this device only (private photos).
     return Response(content=content, media_type=ctype,
-                    headers={"Cache-Control": "public, max-age=86400"})
+                    headers={"Cache-Control": "private, max-age=604800, immutable"})
 
 
 @app.get("/contacts")

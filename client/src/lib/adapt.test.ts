@@ -109,7 +109,7 @@ describe("hubThreadToMessages", () => {
       }),
     ]);
     expect(out[0].attachments).toEqual([
-      { url: "/attachments/att-1", mime: "image/jpeg", name: "IMG.jpg" },
+      { url: "/attachments/att-1", mime: "image/jpeg", name: "IMG.jpg", thumb: "/attachments/att-1?w=720" },
     ]);
   });
 
@@ -185,5 +185,22 @@ describe("daysSince", () => {
   it("is 0 for null and non-negative otherwise", () => {
     expect(daysSince(null)).toBe(0);
     expect(daysSince(Date.now() - 2 * 86_400_000)).toBe(2);
+  });
+});
+
+describe("photo previews", () => {
+  it("gives images a resized preview and leaves other files alone", () => {
+    const base: HubMessage = {
+      guid: "g1", text: "", from_me: true, date: 1, delivered: true, read: false, handle: null,
+      reply_to: null, effect: null, reaction_to: null, reaction_type: null, has_attachments: true,
+      attachments: [
+        { guid: "img/1", mime: "image/jpeg", name: "a.jpg" },
+        { guid: "doc 2", mime: "application/pdf", name: "b.pdf" },
+      ],
+    };
+    const [m] = hubThreadToMessages([base]);
+    expect(m.attachments?.[0].thumb).toBe("/attachments/img%2F1?w=720");
+    expect(m.attachments?.[0].url).toBe("/attachments/img%2F1");
+    expect(m.attachments?.[1].thumb).toBeUndefined();
   });
 });

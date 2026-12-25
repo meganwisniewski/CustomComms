@@ -15,7 +15,7 @@ export interface Message {
   /** Tapback emoji on this message (❤️ 👍 👎 😂 ‼️ ❓). */
   reactions?: string[];
   /** Media/files on this message, as same-origin URLs to render or download. */
-  attachments?: { url: string; mime: string; name: string }[];
+  attachments?: { url: string; mime: string; name: string; thumb?: string }[];
   /** iMessage delivery state (on your sent messages, from BlueBubbles). */
   delivered?: boolean;
   read?: boolean;
