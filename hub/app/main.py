@@ -578,7 +578,7 @@ async def conversation_messages(guid: str, limit: int = 50, offset: int = 0) -> 
 
 @app.get("/conversations/{guid:path}/suggest", response_model=SuggestResponse,
          dependencies=[Depends(require_token)])
-async def suggest_reply(guid: str, steer: str | None = None) -> SuggestResponse:
+async def suggest_reply(guid: str, steer: str | None = None, tzo: int = 0) -> SuggestResponse:
     """Draft 1-3 replies in the user's voice (opt-in; needs ANTHROPIC_API_KEY).
 
     Optional `steer` lets the user ask for a specific kind of reply, e.g.
@@ -625,7 +625,9 @@ async def suggest_reply(guid: str, steer: str | None = None) -> SuggestResponse:
     name = clean_conversation(target, cmap)["name"] if target else "them"
 
     try:
-        suggestions = await suggest.generate(name, thread, voice, (steer or "")[:300])
+        # tzo = the phone's UTC offset in minutes, so dates in the prompt are local.
+        suggestions = await suggest.generate(name, thread, voice, (steer or "")[:300],
+                                             tz_offset_minutes=max(-840, min(840, tzo)))
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc))
     except httpx.HTTPStatusError as exc:

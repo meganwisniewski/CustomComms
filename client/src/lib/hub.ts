@@ -137,7 +137,9 @@ export const hub = {
   suggest: (guid: string, steer?: string) =>
     getJSON<{ suggestions: string[] }>(
       `/conversations/${encodeURIComponent(guid)}/suggest` +
-        (steer && steer.trim() ? `?steer=${encodeURIComponent(steer.trim())}` : ""),
+        // tzo: local UTC offset in minutes, so the hub dates messages in your time zone.
+        `?tzo=${-new Date().getTimezoneOffset()}` +
+        (steer && steer.trim() ? `&steer=${encodeURIComponent(steer.trim())}` : ""),
     ),
   sendAttachment: async (to: string, file: File): Promise<{ ok: boolean; guid?: string }> => {
     const fd = new FormData();

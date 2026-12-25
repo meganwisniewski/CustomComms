@@ -60,6 +60,31 @@ def test_model_env_override():
     os.environ.pop("SUGGEST_MODEL", None)
 
 
+def test_build_prompt_dates_messages_and_flags_old_ones():
+    from datetime import datetime, timezone
+    now = datetime(2026, 12, 25, 22, 0, tzinfo=timezone.utc)  # Dec 25, 2pm Pacific
+    oct27 = int(datetime(2026, 10, 27, 20, 0, tzinfo=timezone.utc).timestamp() * 1000)
+    thread = [{"from_me": False, "text": "I'm off Monday and Wednesday next week", "date": oct27}]
+    p = build_user_prompt("Sky", thread, [], now=now, tz_offset_minutes=-480)
+    assert "TODAY: Friday, December 25, 2026" in p
+    assert "[Oct 27] Sky: I'm off Monday and Wednesday next week" in p
+    assert "Sky's last message was sent 2 months ago, on October 27." in p
+
+
+def test_build_prompt_recent_message_has_no_gap_note_and_local_date():
+    from datetime import datetime, timezone
+    now = datetime(2026, 12, 26, 3, 0, tzinfo=timezone.utc)   # still Dec 25 in Pacific
+    msg = int(datetime(2026, 12, 26, 2, 0, tzinfo=timezone.utc).timestamp() * 1000)
+    p = build_user_prompt("Sky", [{"from_me": False, "text": "hi", "date": msg}], [], now=now, tz_offset_minutes=-480)
+    assert "TODAY: Friday, December 25, 2026" in p and "[Dec 25] Sky: hi" in p
+    assert "NOTE:" not in p
+
+
+def test_system_prompt_mentions_dates():
+    from app.suggest import SYSTEM
+    assert "TODAY" in SYSTEM and "already passed" in SYSTEM
+
+
 if __name__ == "__main__":
     for _name, _fn in sorted(globals().items()):
         if _name.startswith("test_") and callable(_fn):
