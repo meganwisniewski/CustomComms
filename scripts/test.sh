@@ -21,7 +21,7 @@ fi
 echo "ok"
 
 echo "== hub: unit + API tests =="
-( cd hub && "$PYBIN" tests/test_delivery.py && "$PYBIN" tests/test_convo.py && "$PYBIN" tests/test_suggest.py && "$PYBIN" tests/test_api.py && "$PYBIN" tests/test_auth.py && "$PYBIN" tests/test_homeassistant.py && "$PYBIN" tests/test_bridge_failover.py )
+( cd hub && "$PYBIN" tests/test_delivery.py && "$PYBIN" tests/test_convo.py && "$PYBIN" tests/test_suggest.py && "$PYBIN" tests/test_api.py && "$PYBIN" tests/test_auth.py && "$PYBIN" tests/test_homeassistant.py && "$PYBIN" tests/test_bridge_failover.py && "$PYBIN" tests/test_linkpreview.py )
 
 echo "== client: typecheck + production build =="
 ( cd client && npm run build >/dev/null && echo "build ok" )

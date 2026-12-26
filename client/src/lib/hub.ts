@@ -127,6 +127,13 @@ export function attachmentUrl(guid: string): string {
   return `${BASE}/attachments/${encodeURIComponent(guid)}`;
 }
 
+export interface LinkPreview {
+  url: string;
+  title: string;
+  description: string;
+  site: string;
+}
+
 export interface HubContact {
   id: string;
   name: string;
@@ -164,6 +171,12 @@ export const hub = {
     postJSON<{ ok: boolean; guid?: string }>(`/conversations/new`, { address, message }),
   notifyPrefs: () => getJSON<NotifyPrefs>(`/notify/prefs`),
   setNotifyPrefs: (p: NotifyPrefs) => putJSON<NotifyPrefs>(`/notify/prefs`, p),
+  /** Title/description for a public link, or null (hub answers 204). */
+  linkPreview: async (url: string): Promise<LinkPreview | null> => {
+    const r = await fetch(`${BASE}/link-preview?url=${encodeURIComponent(url)}`, { credentials: "include" });
+    if (r.status === 204 || !r.ok) return null;
+    return (await r.json()) as LinkPreview;
+  },
   /** Settings shared across devices (circles, board, tags…). */
   uiState: () => getJSON<Record<string, unknown>>(`/ui/state`),
   patchUiState: (patch: Record<string, unknown>) => patchJSON<Record<string, unknown>>(`/ui/state`, patch),

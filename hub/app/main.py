@@ -28,7 +28,7 @@ from fastapi.staticfiles import StaticFiles
 
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
-from . import auth, db, people as people_svc, suggest
+from . import auth, db, linkpreview, people as people_svc, suggest
 from .channels.registry import registry
 from .config import settings
 from .login_page import LOGIN_HTML
@@ -437,6 +437,18 @@ async def patch_ui_state(request: Request) -> dict:
         raise HTTPException(status_code=413, detail="ui state too large")
     db.set_setting("ui_state", state)
     return state
+
+
+@app.get("/link-preview")
+async def link_preview(url: str) -> Response:
+    """Title/description/site for a public web link in a message (see linkpreview
+    for the safety rules). 204 when there's nothing to show or the URL isn't allowed."""
+    if len(url) > 2048:
+        return Response(status_code=204)
+    data = await linkpreview.fetch_preview(url)
+    if not data:
+        return Response(status_code=204)
+    return JSONResponse(data, headers={"Cache-Control": "private, max-age=86400"})
 
 
 @app.get("/channels", response_model=list[ChannelInfo])

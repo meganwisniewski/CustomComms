@@ -8,6 +8,7 @@ import { QuickChips } from "./QuickChips";
 import { PersonSheet } from "./PersonSheet";
 import { EFFECTS, effectFor } from "../lib/effects";
 import { linkParts } from "../lib/linkify";
+import { hub, type LinkPreview } from "../lib/hub";
 
 // The six iMessage tapbacks, in the order iOS shows them.
 const REACTIONS: { name: string; emoji: string }[] = [
@@ -42,6 +43,29 @@ function LinkedText({ text }: { text: string }) {
         ),
       )}
     </>
+  );
+}
+
+const previewCache = new Map<string, Promise<LinkPreview | null>>();
+
+/** A small card for the first link in a message (title + site), opened in a new tab. */
+function LinkCard({ text }: { text: string }) {
+  const url = linkParts(text).find((p) => p.href)?.href;
+  const [data, setData] = useState<LinkPreview | null>(null);
+  useEffect(() => {
+    if (!url) return;
+    const req = { live: true }; // ignore a late answer after this card is gone
+    if (!previewCache.has(url)) previewCache.set(url, hub.linkPreview(url).catch(() => null));
+    previewCache.get(url)!.then((d) => { if (req.live) setData(d); });
+    return () => { req.live = false; };
+  }, [url]);
+  if (!url || !data) return null;
+  return (
+    <a className="lpcard" href={url} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>
+      <span className="lpsite">{data.site}</span>
+      <span className="lptitle">{data.title}</span>
+      {data.description && <span className="lpdesc">{data.description}</span>}
+    </a>
   );
 }
 
@@ -352,6 +376,7 @@ export function ConversationPanel() {
                   ) : (
                     <LinkedText text={m.text} />
                   )}
+                  {m.text.includes("http") && <LinkCard text={m.text} />}
                   {m.attachments?.map((a, j) => {
                     const stop = (e: MouseEvent) => e.stopPropagation(); // don't toggle the tapback menu
                     if (a.mime.startsWith("image/"))
