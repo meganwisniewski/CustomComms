@@ -17,6 +17,7 @@ import json
 import logging
 import mimetypes
 import re
+import time
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -506,6 +507,7 @@ async def send_attachment(to: str = Form(...), file: UploadFile = File(...)) -> 
     )
     if not res.ok:
         raise HTTPException(status_code=502 if res.transient else 400, detail=res.error or "attachment send failed")
+    invalidate_conversations()
     return {"ok": True, "guid": res.provider_id}
 
 
@@ -516,6 +518,7 @@ async def new_conversation(req: NewChatRequest) -> dict:
     res, guid = await ch.create_chat(req.address, req.message)
     if not res.ok:
         raise HTTPException(status_code=502 if res.transient else 400, detail=res.error or "could not start chat")
+    invalidate_conversations()
     return {"ok": True, "guid": guid}
 
 
@@ -535,32 +538,65 @@ async def get_message(msg_id: int) -> MessageRecord:
 
 # --- client-facing reads (proxy + clean BlueBubbles data) -------------------
 
+# Conversation list cache. Building it means asking BlueBubbles for a wide window
+# of chats (its own recency sort is unreliable), which takes seconds and gets
+# slower while the Mac is busy; every open device polls it. So the hub serves a
+# cached copy instantly and refreshes in the background: right after an inbound
+# webhook or a send, and whenever the copy is older than _CONV_TTL. Concurrent
+# refreshes share one fetch.
+_CONV_FETCH_N = 500
+_CONV_TTL = 30.0
+_conv_cache: dict = {"at": 0.0, "data": None, "task": None}
+
+
+async def _fetch_conversations() -> list[dict]:
+    ch = _imessage()
+    chats = await ch.list_chats(limit=_CONV_FETCH_N, offset=0)
+    cmap = await contacts_map(ch)
+    out = [clean_conversation(c, cmap) for c in chats]
+    out.sort(key=lambda c: c["last_date"] or 0, reverse=True)
+    _conv_cache.update(at=time.monotonic(), data=out)
+    return out
+
+
+def _refresh_conversations() -> asyncio.Task:
+    """Start a refresh unless one is already running; return the running task."""
+    task = _conv_cache.get("task")
+    if task is None or task.done():
+        task = asyncio.create_task(_fetch_conversations())
+        task.add_done_callback(lambda t: t.exception())  # don't warn on an unobserved failure
+        _conv_cache["task"] = task
+    return task
+
+
+def invalidate_conversations() -> None:
+    """Something changed (a message arrived or was sent): refresh in the background."""
+    _conv_cache["at"] = 0.0
+    try:
+        _refresh_conversations()
+    except RuntimeError:  # no running loop (tests calling this synchronously)
+        pass
+
+
 @app.get("/conversations")
 async def conversations(limit: int = 50, include_filtered: bool = False,
                         include_archived: bool = False) -> list[dict]:
     """Recent conversations, newest first. Filters SMS spam/archived by default.
-
-    BlueBubbles holds thousands of (mostly spam) chats, so the hub fetches a
-    window, drops filtered/archived, sorts by recency, and returns the top N.
-    """
-    ch = _imessage()
+    Served from a cache that refreshes in the background (see above)."""
     limit = max(1, min(limit, 500))
-    # BlueBubbles' own "lastmessage" sort is unreliable, so fetch a wide window
-    # and sort locally by recency regardless of the requested limit. The window is
-    # wide so that real conversations aren't crowded out by recent SMS spam before
-    # filtering.
-    fetch_n = 500
+    data = _conv_cache["data"]
     try:
-        chats = await ch.list_chats(limit=fetch_n, offset=0)
-        cmap = await contacts_map(ch)
+        if data is None:
+            data = await _refresh_conversations()          # first load: wait for it
+        elif time.monotonic() - _conv_cache["at"] > _CONV_TTL:
+            _refresh_conversations()                         # stale: serve now, refresh behind
     except httpx.HTTPError as exc:
         raise HTTPException(status_code=502, detail=f"bluebubbles read failed: {exc}")
-    out = [clean_conversation(c, cmap) for c in chats]
+    out = data
     if not include_filtered:
         out = [c for c in out if not c["filtered"]]
     if not include_archived:
         out = [c for c in out if not c["archived"]]
-    out.sort(key=lambda c: c["last_date"] or 0, reverse=True)
     return out[:limit]
 
 
@@ -760,6 +796,8 @@ async def inbound_webhook(
     if channel is None:
         raise HTTPException(status_code=404, detail=f"channel '{channel_name}' not enabled")
     payload = await request.json()
+    if channel_name == "imessage":
+        invalidate_conversations()   # a message arrived/changed: refresh the list cache
     inbound = channel.parse_inbound(payload)
     if inbound is None:
         return {"stored": False, "reason": "ignored by channel"}

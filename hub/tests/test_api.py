@@ -234,6 +234,42 @@ def test_ui_state_shared_and_merged():
     assert "personMeta" not in client.get("/ui/state").json()
 
 
+def test_conversation_list_is_cached_and_refreshed_by_webhooks():
+    import time as _time
+    calls = []
+    orig = _ch.list_chats
+
+    async def counting(limit=100, offset=0):
+        calls.append(limit)
+        return CHATS
+
+    _ch.list_chats = counting
+    main._conv_cache.update(at=0.0, data=None, task=None)
+    try:
+        with TestClient(main.app) as c:   # one event loop across requests, so background refreshes run
+            assert len(c.get("/conversations").json()) == 2 and len(calls) == 1
+            c.get("/conversations"); c.get("/conversations")
+            assert len(calls) == 1, "polls inside the TTL are served from cache"
+            # A webhook means something changed: the hub refreshes in the background.
+            c.post("/webhooks/imessage?token=secret", json={"type": "updated-message", "data": {}})
+            for _ in range(50):
+                if len(calls) == 2:
+                    break
+                _time.sleep(0.02)
+            assert len(calls) == 2, calls
+            # A stale cache is served at once and refreshed behind the scenes.
+            main._conv_cache["at"] = _time.monotonic() - 999
+            assert len(c.get("/conversations").json()) == 2
+            for _ in range(50):
+                if len(calls) == 3:
+                    break
+                _time.sleep(0.02)
+            assert len(calls) == 3, calls
+    finally:
+        _ch.list_chats = orig
+        main._conv_cache.update(at=0.0, data=None, task=None)
+
+
 if __name__ == "__main__":
     failures = 0
     for _name in sorted(n for n in dict(globals()) if n.startswith("test_")):

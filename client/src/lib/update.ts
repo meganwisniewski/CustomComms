@@ -32,10 +32,22 @@ export async function checkForUpdate(): Promise<boolean> {
   return false;
 }
 
-/** Check on returning to the app, and every 15 minutes while open. */
+/** Check whenever the app comes back (visibility, focus, iOS restoring the
+ *  page from memory, reconnecting) and every 5 minutes while it's showing. */
 export function watchForUpdates(): () => void {
-  const onVis = () => { if (document.visibilityState === "visible") void checkForUpdate(); };
-  document.addEventListener("visibilitychange", onVis);
-  const iv = setInterval(() => { if (document.visibilityState === "visible") void checkForUpdate(); }, 15 * 60_000);
-  return () => { document.removeEventListener("visibilitychange", onVis); clearInterval(iv); };
+  let last = 0;
+  const check = () => {
+    if (document.visibilityState !== "visible") return;
+    const now = Date.now();
+    if (now - last < 2_000) return; // several events fire together on resume
+    last = now;
+    void checkForUpdate();
+  };
+  const events: [EventTarget, string][] = [
+    [document, "visibilitychange"], [window, "focus"], [window, "pageshow"], [window, "online"],
+  ];
+  events.forEach(([t, e]) => t.addEventListener(e, check));
+  const iv = setInterval(check, 5 * 60_000);
+  check();
+  return () => { events.forEach(([t, e]) => t.removeEventListener(e, check)); clearInterval(iv); };
 }
