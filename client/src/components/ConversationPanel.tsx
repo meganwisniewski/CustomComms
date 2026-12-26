@@ -6,6 +6,7 @@ import { activeOverride, chatNotifies } from "../lib/hub";
 import { Avatar } from "./Avatar";
 import { QuickChips } from "./QuickChips";
 import { EFFECTS, effectFor } from "../lib/effects";
+import { linkParts } from "../lib/linkify";
 
 // The six iMessage tapbacks, in the order iOS shows them.
 const REACTIONS: { name: string; emoji: string }[] = [
@@ -25,6 +26,35 @@ const EMOJIS = [
   "💕","💔","🫶","👍","👎","👏","🙌","🙏","👋","🤝","💪","✌️","🤞","🔥","✨","🎉",
   "💯","⭐","☀️","🌙","🌸","🍀","☕","🍕","🎂","🐶","🐱","📸","💬","✅","❓","❗",
 ];
+
+/** Message text with tappable http(s) links (rendered as text, never HTML). */
+function LinkedText({ text }: { text: string }) {
+  return (
+    <>
+      {linkParts(text).map((p, k) =>
+        p.href ? (
+          <a key={k} className="msglink" href={p.href} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>
+            {p.text}
+          </a>
+        ) : (
+          <Fragment key={k}>{p.text}</Fragment>
+        ),
+      )}
+    </>
+  );
+}
+
+/** Audio/voice message: a player, or a link if this browser can't play the format. */
+function AttAudio({ src, name }: { src: string; name: string }) {
+  const [failed, setFailed] = useState(false);
+  if (failed)
+    return (
+      <a className="att att-file" href={src} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>
+        🎙 {name || "Voice message"} · open
+      </a>
+    );
+  return <audio className="att att-audio" src={src} controls preload="metadata" onClick={(e) => e.stopPropagation()} onError={() => setFailed(true)} />;
+}
 
 /** A photo in a bubble: calm placeholder while it loads, a note if it fails. */
 function AttImage({ src, alt }: { src: string; alt: string }) {
@@ -315,7 +345,7 @@ export function ConversationPanel() {
                       {m.text}
                     </span>
                   ) : (
-                    m.text
+                    <LinkedText text={m.text} />
                   )}
                   {m.attachments?.map((a, j) => {
                     const stop = (e: MouseEvent) => e.stopPropagation(); // don't toggle the tapback menu
@@ -325,6 +355,8 @@ export function ConversationPanel() {
                           <AttImage src={a.thumb ?? a.url} alt={a.name || "image"} />
                         </a>
                       );
+                    if (a.mime.startsWith("audio/") || /\.(caf|m4a|mp3|amr|aac|wav)$/i.test(a.name))
+                      return <AttAudio key={j} src={a.url} name={a.name} />;
                     if (a.mime.startsWith("video/"))
                       return <video key={j} className="att att-vid" src={a.url} controls preload="metadata" onClick={stop} />;
                     return (

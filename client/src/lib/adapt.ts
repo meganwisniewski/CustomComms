@@ -115,7 +115,8 @@ export function hubThreadToMessages(msgs: HubMessage[]): Message[] {
         mime: a.mime,
         name: a.name,
         // Phone-sized preview (2x a bubble's width); tapping opens the original.
-        thumb: a.mime.startsWith("image/") ? `${attachmentUrl(a.guid)}?w=720` : undefined,
+        // GIFs load whole: resizing could flatten them to a still frame.
+        thumb: a.mime.startsWith("image/") && a.mime !== "image/gif" ? `${attachmentUrl(a.guid)}?w=720` : undefined,
       }));
     }
     out.push(msg);

@@ -196,11 +196,13 @@ describe("photo previews", () => {
       attachments: [
         { guid: "img/1", mime: "image/jpeg", name: "a.jpg" },
         { guid: "doc 2", mime: "application/pdf", name: "b.pdf" },
+        { guid: "gif3", mime: "image/gif", name: "c.gif" },
       ],
     };
     const [m] = hubThreadToMessages([base]);
     expect(m.attachments?.[0].thumb).toBe("/attachments/img%2F1?w=720");
     expect(m.attachments?.[0].url).toBe("/attachments/img%2F1");
     expect(m.attachments?.[1].thumb).toBeUndefined();
+    expect(m.attachments?.[2].thumb).toBeUndefined(); // GIFs stay animated
   });
 });

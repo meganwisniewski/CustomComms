@@ -132,6 +132,8 @@ img { max-width: 100%; }
 .att:first-child { margin-top: 0; }
 .att-img { display: block; max-width: 240px; max-height: 320px; width: auto; height: auto; border-radius: 12px; }
 .att-vid { display: block; max-width: 240px; max-height: 320px; border-radius: 12px; }
+.msglink { color: inherit; text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
+.att-audio { display: block; width: min(260px, 100%); height: 40px; }
 .attimg { position: relative; display: block; }
 .attimg.loading, .attimg.error { width: min(240px, 100%); aspect-ratio: 3 / 4; border-radius: 12px; background: color-mix(in srgb, currentColor 10%, transparent); display: grid; place-items: center; }
 .attimg.loading .att-img, .attimg.error .att-img { position: absolute; opacity: 0; width: 1px; height: 1px; }
