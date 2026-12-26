@@ -10,6 +10,9 @@ export function QuickChips({ contact, onDone }: { contact: Contact; onDone?: () 
   const snooze = useStore((s) => s.snooze);
   const archive = useStore((s) => s.archive);
   const bringBack = useStore((s) => s.bringBack);
+  const pinned = useStore((s) => s.pinned);
+  const togglePin = useStore((s) => s.togglePin);
+  const isPinned = contact.id in pinned;
   const now = new Date(useNow());
   const until = snoozedUntil(contact, snoozed, now.getTime());
   const arch = isArchived(contact, archived);
@@ -27,7 +30,10 @@ export function QuickChips({ contact, onDone }: { contact: Contact; onDone?: () 
   const tomorrow = tomorrowMorning(now);
   const act = (fn: () => void) => () => { fn(); onDone?.(); };
   return (
-    <div className="quickchips" role="group" aria-label="Set aside">
+    <div className="quickchips" role="group" aria-label="Pin or set aside">
+      <button className="chip" aria-pressed={isPinned} onClick={() => togglePin(contact.id)}>
+        📌 {isPinned ? "Pinned" : "Pin"}
+      </button>
       <button className="chip" onClick={act(() => snooze(contact.id, later))}>Later today · {shortTime(later)}</button>
       <button className="chip" onClick={act(() => snooze(contact.id, tomorrow))}>Tomorrow · {shortTime(tomorrow)}</button>
       <button className="chip" onClick={act(() => archive(contact.id))}>Archive</button>

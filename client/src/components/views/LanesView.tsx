@@ -7,7 +7,8 @@ import { isArchived, isSetAside, shortTime, snoozedUntil } from "../../lib/setas
 import { useNow } from "../../lib/useNow";
 import type { Lane } from "../../types";
 
-const LANES: [Lane, string][] = [
+const LANES: [Lane | "pinned", string][] = [
+  ["pinned", "Pinned"],
   ["people", "People you want to hear from"],
   ["feed", "The feed — browse when you have time"],
   ["trail", "Paper trail — codes, receipts, rarely"],
@@ -21,9 +22,11 @@ export function LanesView() {
   const snoozed = useStore((s) => s.snoozed);
   const archived = useStore((s) => s.archived);
   const bringBack = useStore((s) => s.bringBack);
+  const pinned = useStore((s) => s.pinned);
   const now = useNow();
   const aside = (c: (typeof contacts)[number]) => isSetAside(c, snoozed, archived, now);
   const setAside = contacts.filter(aside);
+  const isPinned = (c: (typeof contacts)[number]) => c.id in pinned && !aside(c);
   const [turnOnly, setTurnOnly] = useState(false);
   const [query, setQuery] = useState("");
 
@@ -53,10 +56,13 @@ export function LanesView() {
       </div>
       <div className="lanes">
         {LANES.map(([lane, title]) => {
-          let items = contacts.filter((c) => c.lane === lane && !aside(c));
+          let items =
+            lane === "pinned"
+              ? contacts.filter(isPinned).sort((a, b) => pinned[a.id] - pinned[b.id])
+              : contacts.filter((c) => c.lane === lane && !aside(c) && !isPinned(c));
           if (turnOnly) items = items.filter(isTurn);
           if (q) items = items.filter(matches);
-          items = [...items].sort((a, b) => Number(isTurn(b)) - Number(isTurn(a)));
+          if (lane !== "pinned") items = [...items].sort((a, b) => Number(isTurn(b)) - Number(isTurn(a)));
           if (!items.length) return null;
           return (
             <div className="lane" key={lane}>

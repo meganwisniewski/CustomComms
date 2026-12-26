@@ -27,6 +27,8 @@ interface AppState {
   snoozed: Record<string, number>;
   /** Archived chats: id -> the last-message time when archived (a new message brings it back). */
   archived: Record<string, number>;
+  /** Pinned chats: id -> when pinned (ms), kept at the top of Lanes. */
+  pinned: Record<string, number>;
 
   // --- hub data (not persisted; loaded each session) ---
   contacts: Contact[];
@@ -75,6 +77,7 @@ interface AppState {
   snooze: (id: string, until: number) => void;
   archive: (id: string) => void;
   bringBack: (id: string) => void;
+  togglePin: (id: string) => void;
 
   loadData: () => Promise<void>;
   loadHealth: () => Promise<void>;
@@ -126,6 +129,7 @@ export const useStore = create<AppState>()(
       handledTurn: {},
       snoozed: {},
       archived: {},
+      pinned: {},
 
       contacts: [],
       status: "idle",
@@ -266,6 +270,14 @@ export const useStore = create<AppState>()(
           const c = s.contacts.find((x) => x.id === id);
           const { [id]: _s, ...snoozed } = s.snoozed;
           return { archived: { ...s.archived, [id]: c?.lastDate ?? 0 }, snoozed };
+        }),
+      togglePin: (id) =>
+        set((s) => {
+          if (id in s.pinned) {
+            const { [id]: _p, ...pinned } = s.pinned;
+            return { pinned };
+          }
+          return { pinned: { ...s.pinned, [id]: Date.now() } };
         }),
       bringBack: (id) =>
         set((s) => {
@@ -445,6 +457,7 @@ export const useStore = create<AppState>()(
         handledTurn: s.handledTurn,
         snoozed: s.snoozed,
         archived: s.archived,
+        pinned: s.pinned,
       }),
     },
   ),

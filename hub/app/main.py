@@ -406,7 +406,7 @@ async def set_notify_prefs(prefs: NotifyPrefs) -> NotifyPrefs:
 # Only these top-level keys are stored; device-specific things (open view,
 # theme, calm) stay in each browser.
 UI_STATE_KEYS = frozenset({"avatarOverrides", "circlePos", "board", "personMeta", "handledTurn",
-                           "snoozed", "archived"})
+                           "snoozed", "archived", "pinned"})
 UI_STATE_MAX_BYTES = 512 * 1024
 
 
