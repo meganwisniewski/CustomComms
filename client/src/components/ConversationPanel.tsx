@@ -4,6 +4,7 @@ import { lastLine } from "../lib/format";
 import { htmlToMarkdown, isBlank } from "../lib/richtext";
 import { activeOverride, chatNotifies } from "../lib/hub";
 import { Avatar } from "./Avatar";
+import { QuickChips } from "./QuickChips";
 
 // The six iMessage tapbacks, in the order iOS shows them.
 const REACTIONS: { name: string; emoji: string }[] = [
@@ -257,6 +258,7 @@ export function ConversationPanel() {
             </button>
           </div>
         </div>
+        <div className="pchips"><QuickChips contact={c} onDone={close} /></div>
         <div className="thread" ref={threadRef}>
           {c.age > 14 && <div className="daydiv">last message {ll.t} ago</div>}
           {(() => {

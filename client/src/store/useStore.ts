@@ -23,6 +23,10 @@ interface AppState {
   // Conversations marked "no reply needed", keyed to the last message's timestamp
   // so a newer message clears the mark automatically.
   handledTurn: Record<string, number>;
+  /** Snoozed chats: id -> time (ms) they come back. */
+  snoozed: Record<string, number>;
+  /** Archived chats: id -> the last-message time when archived (a new message brings it back). */
+  archived: Record<string, number>;
 
   // --- hub data (not persisted; loaded each session) ---
   contacts: Contact[];
@@ -68,6 +72,9 @@ interface AppState {
   removeTag: (id: string, tag: string) => void;
   markHandled: (id: string) => void;
   unmarkHandled: (id: string) => void;
+  snooze: (id: string, until: number) => void;
+  archive: (id: string) => void;
+  bringBack: (id: string) => void;
 
   loadData: () => Promise<void>;
   loadHealth: () => Promise<void>;
@@ -117,6 +124,8 @@ export const useStore = create<AppState>()(
       board: null,
       personMeta: {},
       handledTurn: {},
+      snoozed: {},
+      archived: {},
 
       contacts: [],
       status: "idle",
@@ -246,6 +255,23 @@ export const useStore = create<AppState>()(
           const c = s.contacts.find((x) => x.id === id);
           if (!c) return {};
           return { handledTurn: { ...s.handledTurn, [id]: turnMarker(c) } };
+        }),
+      snooze: (id, until) =>
+        set((s) => {
+          const { [id]: _a, ...archived } = s.archived;
+          return { snoozed: { ...s.snoozed, [id]: until }, archived };
+        }),
+      archive: (id) =>
+        set((s) => {
+          const c = s.contacts.find((x) => x.id === id);
+          const { [id]: _s, ...snoozed } = s.snoozed;
+          return { archived: { ...s.archived, [id]: c?.lastDate ?? 0 }, snoozed };
+        }),
+      bringBack: (id) =>
+        set((s) => {
+          const { [id]: _s, ...snoozed } = s.snoozed;
+          const { [id]: _a, ...archived } = s.archived;
+          return { snoozed, archived };
         }),
       unmarkHandled: (id) =>
         set((s) => {
@@ -416,6 +442,8 @@ export const useStore = create<AppState>()(
         board: s.board,
         personMeta: s.personMeta,
         handledTurn: s.handledTurn,
+        snoozed: s.snoozed,
+        archived: s.archived,
       }),
     },
   ),

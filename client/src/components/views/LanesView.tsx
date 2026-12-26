@@ -3,6 +3,8 @@ import { useStore } from "../../store/useStore";
 import { ageLabel } from "../../lib/format";
 import { needsTurn } from "../../lib/turn";
 import { Avatar } from "../Avatar";
+import { isArchived, isSetAside, shortTime, snoozedUntil } from "../../lib/setaside";
+import { useNow } from "../../lib/useNow";
 import type { Lane } from "../../types";
 
 const LANES: [Lane, string][] = [
@@ -16,11 +18,20 @@ export function LanesView() {
   const contacts = useStore((s) => s.contacts);
   const handledTurn = useStore((s) => s.handledTurn);
   const markHandled = useStore((s) => s.markHandled);
+  const snoozed = useStore((s) => s.snoozed);
+  const archived = useStore((s) => s.archived);
+  const bringBack = useStore((s) => s.bringBack);
+  const now = useNow();
+  const aside = (c: (typeof contacts)[number]) => isSetAside(c, snoozed, archived, now);
+  const setAside = contacts.filter(aside);
   const [turnOnly, setTurnOnly] = useState(false);
   const [query, setQuery] = useState("");
 
   const isTurn = (c: (typeof contacts)[number]) => needsTurn(c, handledTurn);
-  const awaiting = useMemo(() => contacts.filter(isTurn).length, [contacts, handledTurn]);
+  const awaiting = useMemo(
+    () => contacts.filter((c) => needsTurn(c, handledTurn) && !isSetAside(c, snoozed, archived, now)).length,
+    [contacts, handledTurn, snoozed, archived, now],
+  );
   const q = query.trim().toLowerCase();
   const matches = (c: (typeof contacts)[number]) =>
     !q || c.name.toLowerCase().includes(q) || c.snippet.toLowerCase().includes(q);
@@ -42,7 +53,7 @@ export function LanesView() {
       </div>
       <div className="lanes">
         {LANES.map(([lane, title]) => {
-          let items = contacts.filter((c) => c.lane === lane);
+          let items = contacts.filter((c) => c.lane === lane && !aside(c));
           if (turnOnly) items = items.filter(isTurn);
           if (q) items = items.filter(matches);
           items = [...items].sort((a, b) => Number(isTurn(b)) - Number(isTurn(a)));
@@ -84,6 +95,34 @@ export function LanesView() {
             </div>
           );
         })}
+        {setAside.length > 0 && !turnOnly && (
+          <details className="lane aside">
+            <summary className="lh">Set aside · {setAside.length}</summary>
+            {setAside.map((c) => {
+              const until = snoozedUntil(c, snoozed, now);
+              const when = until
+                ? `Back ${new Date(until).toDateString() === new Date(now).toDateString() ? "" : "tomorrow "}at ${shortTime(until)}`
+                : isArchived(c, archived) ? "Archived · returns when they write" : "";
+              return (
+                <div className="lrow" key={c.id} onClick={() => open(c.id)}>
+                  <Avatar contact={c} />
+                  <div style={{ minWidth: 0 }}>
+                    <div className="nm">{c.name}</div>
+                    <div className="sn">{when}</div>
+                  </div>
+                  <div className="rmeta">
+                    <button
+                      className="chip"
+                      onClick={(e) => { e.stopPropagation(); bringBack(c.id); }}
+                    >
+                      Bring back
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </details>
+        )}
         {turnOnly && awaiting === 0 && (
           <div className="subcap">You're all caught up — nothing's waiting on you.</div>
         )}

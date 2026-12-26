@@ -3,7 +3,7 @@
 import { hub } from "./hub";
 import { useStore } from "../store/useStore";
 
-export const SYNC_KEYS = ["circlePos", "board", "avatarOverrides", "personMeta", "handledTurn"] as const;
+export const SYNC_KEYS = ["circlePos", "board", "avatarOverrides", "personMeta", "handledTurn", "snoozed", "archived"] as const;
 export type SyncKey = (typeof SYNC_KEYS)[number];
 type Bag = Partial<Record<SyncKey, unknown>>;
 

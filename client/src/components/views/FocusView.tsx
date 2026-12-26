@@ -4,6 +4,9 @@ import { lastLine } from "../../lib/format";
 import { needsTurn } from "../../lib/turn";
 import { hub } from "../../lib/hub";
 import { Avatar } from "../Avatar";
+import { QuickChips } from "../QuickChips";
+import { isSetAside } from "../../lib/setaside";
+import { useNow } from "../../lib/useNow";
 
 function suggestError(e: unknown): string {
   const m = String(e instanceof Error ? e.message : e);
@@ -20,9 +23,12 @@ export function FocusView() {
   const contacts = useStore((s) => s.contacts);
   const handledTurn = useStore((s) => s.handledTurn);
   const markHandled = useStore((s) => s.markHandled);
+  const snoozed = useStore((s) => s.snoozed);
+  const archived = useStore((s) => s.archived);
+  const now = useNow();
   const list = useMemo(
-    () => contacts.filter((c) => needsTurn(c, handledTurn)),
-    [contacts, handledTurn],
+    () => contacts.filter((c) => needsTurn(c, handledTurn) && !isSetAside(c, snoozed, archived, now)),
+    [contacts, handledTurn, snoozed, archived, now],
   );
   const [idx, setIdx] = useState(0);
   const current = idx < list.length ? list[idx] : null;
@@ -128,13 +134,14 @@ export function FocusView() {
           <button className="pri" onClick={() => open(c.id)}>
             Reply
           </button>
-          <button title="Skip for now — show again later" onClick={() => setIdx((i) => i + 1)}>
-            Later
+          <button title="Skip for now — it stays in the list" onClick={() => setIdx((i) => i + 1)}>
+            Skip
           </button>
           <button title="No reply needed — clear it" onClick={() => markHandled(c.id)}>
             Done
           </button>
         </div>
+        <QuickChips contact={c} />
         <div className="fhint">one decision, then the next.</div>
       </div>
     </>

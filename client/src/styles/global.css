@@ -329,6 +329,16 @@ img { max-width: 100%; }
   input, textarea, select, .editor, .ncinput, .lanesearch, .sugsteer, .addcat input { font-size: 16px; }
 }
 
+/* ---- quick-action chips (set aside without losing anything) ---- */
+.quickchips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center; }
+.pchips { padding: 8px 14px; border-bottom: 1px solid var(--border); }
+.pchips .quickchips { justify-content: flex-start; }
+.qcnote { font-size: 12.5px; color: var(--muted); }
+.lane.aside summary { cursor: pointer; list-style: none; }
+.lane.aside summary::-webkit-details-marker { display: none; }
+.lane.aside summary::after { content: " ▸"; }
+.lane.aside[open] summary::after { content: " ▾"; }
+
 /* ---- phone layout (Sunsama-style: date header, bottom pill bar, thumb reach) ---- */
 .datehead { display: none; }
 .fab { display: none; }
