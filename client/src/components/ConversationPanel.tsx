@@ -168,6 +168,52 @@ export function ConversationPanel() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
+  // Read receipts: mark the chat read when it opens, and again whenever a new
+  // message from them arrives while it's open.
+  const lastInbound = useStore(
+    (s) => s.contacts.find((x) => x.id === id)?.thread.filter((m) => m.from === "them" && m.guid).at(-1)?.guid,
+  );
+  useEffect(() => {
+    if (id && lastInbound) hub.markRead(id).catch(() => {}); // once their messages are loaded
+  }, [id, lastInbound]);
+
+  // Their typing bubble: checked every 3 s while the chat is open.
+  const [theyTyping, setTheyTyping] = useState(false);
+  useEffect(() => {
+    if (!id) return;
+    const req = { live: true };
+    const poll = () => hub.typing(id).then((r) => req.live && setTheyTyping(r.typing)).catch(() => {});
+    poll();
+    const iv = setInterval(poll, 3000);
+    return () => { req.live = false; clearInterval(iv); setTheyTyping(false); };
+  }, [id]);
+
+  // Your typing bubble: on while you type, off after 5 s idle, on send, or on close.
+  const typingRef = useRef<{ on: boolean; timer?: ReturnType<typeof setTimeout> }>({ on: false });
+  const stopTyping = () => {
+    const t = typingRef.current;
+    if (t.timer) clearTimeout(t.timer);
+    if (t.on && id) hub.setTyping(id, false).catch(() => {});
+    t.on = false;
+  };
+  const noteTyping = () => {
+    const t = typingRef.current;
+    if (!id) return;
+    if (!t.on) { t.on = true; hub.setTyping(id, true).catch(() => {}); }
+    if (t.timer) clearTimeout(t.timer);
+    t.timer = setTimeout(stopTyping, 5000);
+  };
+  // Closing or switching chats clears the bubble in the chat being left.
+  useEffect(() => {
+    const chat = id;
+    const t = typingRef.current;
+    return () => {
+      if (t.timer) clearTimeout(t.timer);
+      if (t.on && chat) hub.setTyping(chat, false).catch(() => {});
+      t.on = false;
+    };
+  }, [id]);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -199,6 +245,7 @@ export function ConversationPanel() {
     const plain = el.innerText.trim(); // what iMessage delivers
     if (!plain) return;
     const rich = htmlToMarkdown(el.innerHTML); // Markdown, for channels that carry it
+    stopTyping();
     sendMessage(c.id, plain, replyTo?.guid, rich, effect ?? undefined);
     clearEditor();
     setReplyTo(null);
@@ -419,6 +466,11 @@ export function ConversationPanel() {
             );
             });
           })()}
+          {theyTyping && (
+            <div className="bub them typingbub" aria-label={`${c.name} is typing`}>
+              <span /><span /><span />
+            </div>
+          )}
         </div>
         <div className="composer">
           {emojiOpen && (
@@ -536,7 +588,11 @@ export function ConversationPanel() {
               aria-label="Message"
               data-ph={replyTo ? "Reply…" : "Message…"}
               suppressContentEditableWarning
-              onInput={() => setEmpty(isBlank(editorRef.current?.innerHTML ?? ""))}
+              onInput={() => {
+                const blank = isBlank(editorRef.current?.innerHTML ?? "");
+                setEmpty(blank);
+                if (blank) stopTyping(); else noteTyping();
+              }}
               onKeyDown={(e) => {
                 // Keyboard Enter sends (Shift+Enter = new line). On touch screens
                 // Enter is a new line; the ↑ button sends.

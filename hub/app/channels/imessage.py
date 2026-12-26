@@ -289,6 +289,22 @@ class IMessageChannel(Channel):
             )
             return data or []
 
+    async def mark_read(self, chat_guid: str) -> bool:
+        """Mark a chat read on the Mac (clears badges; sends a read receipt if the
+        account has those on). Private API."""
+        enc = urllib.parse.quote(chat_guid, safe="")
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            resp = await client.post(f"{self.base_url}/api/v1/chat/{enc}/read", params=self._params())
+        return resp.status_code == 200
+
+    async def set_typing(self, chat_guid: str, on: bool) -> bool:
+        """Show (on) or clear the typing bubble on the other side. Private API."""
+        enc = urllib.parse.quote(chat_guid, safe="")
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            method = client.post if on else client.delete
+            resp = await method(f"{self.base_url}/api/v1/chat/{enc}/typing", params=self._params())
+        return resp.status_code == 200
+
     async def download_attachment(self, guid: str, width: int | None = None) -> tuple[bytes, str]:
         """Fetch an attachment's bytes (+ content-type) from BlueBubbles so the
         hub can serve media same-origin to the client, keeping the password server-side."""

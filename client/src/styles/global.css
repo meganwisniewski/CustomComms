@@ -334,6 +334,16 @@ img { max-width: 100%; }
   input, textarea, select, .editor, .ncinput, .lanesearch, .sugsteer, .addcat input { font-size: 16px; }
 }
 
+/* ---- typing bubble ---- */
+.typingbub { display: inline-flex; gap: 4px; align-items: center; padding: 12px 14px; }
+.typingbub span { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); opacity: .6; }
+@media (prefers-reduced-motion: no-preference) {
+  .typingbub span { animation: typedot 1.3s ease-in-out infinite; }
+  .typingbub span:nth-child(2) { animation-delay: .18s; }
+  .typingbub span:nth-child(3) { animation-delay: .36s; }
+  @keyframes typedot { 30% { opacity: 1; transform: translateY(-2px); } 60% { opacity: .5; transform: none; } }
+}
+
 /* ---- message effects (no full-screen animation: calm by design) ---- */
 .effectpanel { position: absolute; bottom: calc(100% - 2px); left: 12px; right: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow-lift); padding: 10px; z-index: 20; display: flex; flex-direction: column; gap: 8px; max-height: 260px; overflow-y: auto; }
 .fxhead { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); margin-bottom: 5px; }

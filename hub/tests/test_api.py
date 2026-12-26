@@ -270,6 +270,35 @@ def test_conversation_list_is_cached_and_refreshed_by_webhooks():
         main._conv_cache.update(at=0.0, data=None, task=None)
 
 
+def test_typing_and_read_receipts():
+    guid = "iMessage;-;+15550000001"
+    q = quote(guid, safe="")
+    calls = []
+
+    async def mark_read(g):
+        calls.append(("read", g)); return True
+
+    async def set_typing(g, on):
+        calls.append(("typing", g, on)); return True
+
+    _ch.mark_read, _ch.set_typing = mark_read, set_typing
+    assert client.get(f"/conversations/{q}/typing").json() == {"typing": False}
+    hook = lambda p: client.post("/webhooks/imessage?token=secret", json=p)
+    hook({"type": "typing-indicator", "data": {"display": True, "guid": guid}})
+    assert client.get(f"/conversations/{q}/typing").json() == {"typing": True}
+    hook({"type": "typing-indicator", "data": {"display": False, "guid": guid}})
+    assert client.get(f"/conversations/{q}/typing").json() == {"typing": False}
+    hook({"type": "typing-indicator", "data": {"display": True, "guid": guid}})
+    hook({"type": "new-message", "data": {"text": "hi", "isFromMe": False, "chats": [{"guid": guid}], "handle": {"address": "+15550000001"}}})
+    assert client.get(f"/conversations/{q}/typing").json() == {"typing": False}, "a new message ends typing"
+    H = {"X-Hub-Token": "secret"}
+    assert client.post(f"/conversations/{q}/read").status_code == 401
+    assert client.post(f"/conversations/{q}/read", headers=H).json() == {"ok": True}
+    assert client.post(f"/conversations/{q}/typing", headers=H, json={"on": True}).json() == {"ok": True}
+    assert client.post(f"/conversations/{q}/typing", headers=H, json={"on": False}).json() == {"ok": True}
+    assert calls == [("read", guid), ("typing", guid, True), ("typing", guid, False)], calls
+
+
 if __name__ == "__main__":
     failures = 0
     for _name in sorted(n for n in dict(globals()) if n.startswith("test_")):

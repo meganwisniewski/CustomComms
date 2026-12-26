@@ -600,6 +600,41 @@ async def conversations(limit: int = 50, include_filtered: bool = False,
     return out[:limit]
 
 
+# Who's typing right now, from BlueBubbles "typing-indicator" webhooks:
+# chat guid -> monotonic time the indicator expires (a stale one fades on its own).
+_typing: dict[str, float] = {}
+_TYPING_TTL = 25.0
+
+
+@app.get("/conversations/{guid:path}/typing")
+async def conversation_typing(guid: str) -> dict:
+    until = _typing.get(guid)
+    return {"typing": bool(until and until > time.monotonic())}
+
+
+@app.post("/conversations/{guid:path}/read", dependencies=[Depends(require_token)])
+async def conversation_read(guid: str) -> dict:
+    """Mark a conversation read on the Mac (like opening it in Messages)."""
+    try:
+        ok = await _imessage().mark_read(guid)
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=502, detail=f"mark read failed: {exc}")
+    if ok:
+        invalidate_conversations()
+    return {"ok": ok}
+
+
+@app.post("/conversations/{guid:path}/typing", dependencies=[Depends(require_token)])
+async def conversation_set_typing(guid: str, request: Request) -> dict:
+    """Show or clear your typing bubble in this conversation. Body: {"on": bool}."""
+    body = await request.json()
+    try:
+        ok = await _imessage().set_typing(guid, bool(body.get("on")))
+    except httpx.HTTPError:
+        ok = False   # best-effort: typing bubbles never block anything
+    return {"ok": ok}
+
+
 @app.get("/conversations/{guid:path}/messages")
 async def conversation_messages(guid: str, limit: int = 50, offset: int = 0) -> list[dict]:
     """Messages in one conversation, newest first."""
@@ -796,8 +831,19 @@ async def inbound_webhook(
     if channel is None:
         raise HTTPException(status_code=404, detail=f"channel '{channel_name}' not enabled")
     payload = await request.json()
+    if channel_name == "imessage" and payload.get("type") == "typing-indicator":
+        data = payload.get("data") or {}
+        g = data.get("guid")
+        if g:
+            if data.get("display"):
+                _typing[g] = time.monotonic() + _TYPING_TTL
+            else:
+                _typing.pop(g, None)
+        return {"stored": False, "reason": "typing indicator"}
     if channel_name == "imessage":
         invalidate_conversations()   # a message arrived/changed: refresh the list cache
+        for chat in (payload.get("data") or {}).get("chats") or []:
+            _typing.pop(chat.get("guid"), None)   # their message landed: stop "typing…"
     inbound = channel.parse_inbound(payload)
     if inbound is None:
         return {"stored": False, "reason": "ignored by channel"}

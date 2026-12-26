@@ -177,6 +177,13 @@ export const hub = {
     if (r.status === 204 || !r.ok) return null;
     return (await r.json()) as LinkPreview;
   },
+  /** Mark a conversation read on the Mac (clears badges, sends read receipt if on). */
+  markRead: (guid: string) => postJSON<{ ok: boolean }>(`/conversations/${encodeURIComponent(guid)}/read`, {}),
+  /** Show/clear your typing bubble in a conversation. */
+  setTyping: (guid: string, on: boolean) =>
+    postJSON<{ ok: boolean }>(`/conversations/${encodeURIComponent(guid)}/typing`, { on }),
+  /** Is the other person typing right now? */
+  typing: (guid: string) => getJSON<{ typing: boolean }>(`/conversations/${encodeURIComponent(guid)}/typing`),
   /** Settings shared across devices (circles, board, tags…). */
   uiState: () => getJSON<Record<string, unknown>>(`/ui/state`),
   patchUiState: (patch: Record<string, unknown>) => patchJSON<Record<string, unknown>>(`/ui/state`, patch),
