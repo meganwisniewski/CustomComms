@@ -5,3 +5,4 @@ pydantic==2.10.4
 pydantic-settings==2.7.1
 python-multipart==0.0.20
 webauthn==3.0.1
+sqlcipher3==0.7.0

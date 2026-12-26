@@ -39,3 +39,4 @@ sudo rm -f "$VOL/hub.db-wal" "$VOL/hub.db-shm"
 sudo cp "$WORK/hub.db" "$VOL/hub.db"
 docker compose up -d hub
 echo "Restored. The previous database is kept as hub.db.before-restore-$STAMP in the hub's volume."
+echo "If HUB_DB_KEY is set, the hub re-encrypts the restored database as it starts."

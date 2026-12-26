@@ -2,8 +2,8 @@
 # Nightly encrypted backup of the hub's SQLite DB (people/circles, notification
 # settings, passkeys, send log; messages themselves live on the Mac/BlueBubbles).
 #
-# The snapshot is taken with SQLite's online backup API (consistent while the hub
-# writes), streamed out of the container, compressed and encrypted with `age` to
+# The snapshot is a consistent plain export (decrypted from SQLCipher if the
+# database is encrypted on the Pi), streamed out of the container, compressed and encrypted with `age` to
 # a PUBLIC key. No plaintext copy is ever written to the Pi's disk, and the Pi
 # cannot decrypt its own backups: the private key lives only with the owner.
 # Keeps the 30 most recent. Any failure sends a push via Home Assistant.
@@ -70,11 +70,13 @@ TMP="$OUT.partial"
 # Snapshot inside the container, print it to stdout and delete it there, all in
 # one exec so the plaintext copy never leaves the container's tmp for long.
 FAIL_REASON="could not snapshot and encrypt the hub database (is the hub running?)"
+# The database may be encrypted on the Pi (HUB_DB_KEY); export a plain copy so a
+# restore never depends on that key — the backup is protected by age instead.
 docker compose exec -T hub python -c "
-import os, sqlite3, sys
+import os, sys
+from app import dbcrypt
 p = '/tmp/hubbak.db'
-s = sqlite3.connect('/data/hub.db'); d = sqlite3.connect(p)
-s.backup(d); d.close(); s.close()
+dbcrypt.export_plain(p)
 try:
     with open(p, 'rb') as f:
         sys.stdout.buffer.write(f.read())

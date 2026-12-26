@@ -2,7 +2,8 @@
 
 Outbound messages are enqueued (status='queued') and delivered by a background
 worker with retries; inbound messages are logged directly (status='received').
-Stdlib sqlite3 only, serialized through a lock — plenty for personal-comms volume.
+SQLite (or SQLCipher when HUB_DB_KEY is set; see dbcrypt), serialized through
+a lock — plenty for personal-comms volume.
 
 Each outbound row carries a ``kind`` ('send' | 'react') and optional ``extras``
 (a JSON blob) holding rich-send options (reply_to/effect/subject) or the
@@ -16,14 +17,15 @@ Status lifecycle for outbound:
 from __future__ import annotations
 
 import json
-import sqlite3
 import threading
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
+from . import dbcrypt
+
 _lock = threading.Lock()
-_conn: sqlite3.Connection | None = None
+_conn: Any = None   # sqlite3 / sqlcipher3 connection
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS messages (
@@ -71,8 +73,9 @@ _MIGRATIONS = [
 def init(db_path: str) -> None:
     global _conn
     Path(db_path).parent.mkdir(parents=True, exist_ok=True)
-    _conn = sqlite3.connect(db_path, check_same_thread=False)
-    _conn.row_factory = sqlite3.Row
+    # With HUB_DB_KEY set, convert an unencrypted database once, then open it encrypted.
+    dbcrypt.encrypt_in_place(db_path)
+    _conn = dbcrypt.connect(db_path)
     with _lock:
         _conn.executescript(_SCHEMA)
         _migrate()
@@ -87,7 +90,7 @@ def _migrate() -> None:
             _c().execute(ddl)
 
 
-def _c() -> sqlite3.Connection:
+def _c() -> Any:
     if _conn is None:
         raise RuntimeError("db.init() must be called before use")
     return _conn
