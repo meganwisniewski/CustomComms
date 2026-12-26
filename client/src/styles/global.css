@@ -342,6 +342,22 @@ img { max-width: 100%; }
 .inkhide { filter: blur(6px); cursor: pointer; user-select: none; }
 :root[data-calm="on"] .inkhide { filter: blur(6px); }
 
+/* ---- person details ---- */
+.pwho { display: flex; align-items: center; gap: 11px; background: none; border: 0; color: inherit; font: inherit; text-align: left; padding: 0; cursor: pointer; min-width: 0; }
+.pwho > span { display: flex; flex-direction: column; min-width: 0; }
+.pwho .pname { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.personscrim, .personsheet { z-index: 70; }
+.personscrim { z-index: 65; }
+.ptitle { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.personbody { overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-bottom: 6px; }
+.personbody .nclabel { margin-top: 10px; }
+.rline { margin-top: 0; }
+.prow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.prow .ncinput { flex: 1; min-width: 150px; }
+.chip.emo { font-size: 17px; padding: 4px 9px; }
+.tagchip { display: inline-flex; align-items: center; gap: 6px; color: var(--fg); }
+.tagchip button { border: 0; background: none; color: var(--faint); cursor: pointer; font-size: 11px; padding: 0; }
+
 /* ---- quick-action chips (set aside without losing anything) ---- */
 .quickchips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center; }
 .pchips { padding: 8px 14px; border-bottom: 1px solid var(--border); }

@@ -5,6 +5,7 @@ import { htmlToMarkdown, isBlank } from "../lib/richtext";
 import { activeOverride, chatNotifies } from "../lib/hub";
 import { Avatar } from "./Avatar";
 import { QuickChips } from "./QuickChips";
+import { PersonSheet } from "./PersonSheet";
 import { EFFECTS, effectFor } from "../lib/effects";
 import { linkParts } from "../lib/linkify";
 
@@ -104,6 +105,7 @@ export function ConversationPanel() {
   const [empty, setEmpty] = useState(true);
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [effectOpen, setEffectOpen] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
   const [effect, setEffect] = useState<string | null>(null);
   const [revealed, setRevealed] = useState<Set<string>>(new Set());
   const [bellOpen, setBellOpen] = useState(false);
@@ -229,13 +231,15 @@ export function ConversationPanel() {
       <div className="scrim" onClick={close} />
       <aside className="panel" role="dialog" aria-label={`Conversation with ${c.name}`}>
         <div className="phead">
-          <Avatar contact={c} />
-          <div>
-            <div className="pname">{c.name}</div>
-            <div className="psub">
-              {ll.arrow} {ll.text} · {ll.t}
-            </div>
-          </div>
+          <button className="pwho" onClick={() => setAboutOpen(true)} aria-label={`About ${c.name}`} title="Details, notes and tags">
+            <Avatar contact={c} />
+            <span>
+              <span className="pname">{c.name}</span>
+              <span className="psub">
+                {ll.arrow} {ll.text} · {ll.t}
+              </span>
+            </span>
+          </button>
           <div className="pheadbtns">
             <div className="bellwrap">
               <button
@@ -295,6 +299,7 @@ export function ConversationPanel() {
           </div>
         </div>
         <div className="pchips"><QuickChips contact={c} onDone={close} /></div>
+        {aboutOpen && <PersonSheet contact={c} onClose={() => setAboutOpen(false)} />}
         <div className="thread" ref={threadRef}>
           {c.age > 14 && <div className="daydiv">last message {ll.t} ago</div>}
           {(() => {
