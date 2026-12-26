@@ -5,6 +5,7 @@ import { htmlToMarkdown, isBlank } from "../lib/richtext";
 import { activeOverride, chatNotifies } from "../lib/hub";
 import { Avatar } from "./Avatar";
 import { QuickChips } from "./QuickChips";
+import { EFFECTS, effectFor } from "../lib/effects";
 
 // The six iMessage tapbacks, in the order iOS shows them.
 const REACTIONS: { name: string; emoji: string }[] = [
@@ -72,6 +73,9 @@ export function ConversationPanel() {
   // Composer empty? (drives placeholder + send-button enablement)
   const [empty, setEmpty] = useState(true);
   const [emojiOpen, setEmojiOpen] = useState(false);
+  const [effectOpen, setEffectOpen] = useState(false);
+  const [effect, setEffect] = useState<string | null>(null);
+  const [revealed, setRevealed] = useState<Set<string>>(new Set());
   const [bellOpen, setBellOpen] = useState(false);
   const threadRef = useRef<HTMLDivElement>(null);
   const editorRef = useRef<HTMLDivElement>(null);
@@ -139,10 +143,12 @@ export function ConversationPanel() {
     const plain = el.innerText.trim(); // what iMessage delivers
     if (!plain) return;
     const rich = htmlToMarkdown(el.innerHTML); // Markdown, for channels that carry it
-    sendMessage(c.id, plain, replyTo?.guid, rich);
+    sendMessage(c.id, plain, replyTo?.guid, rich, effect ?? undefined);
     clearEditor();
     setReplyTo(null);
     setEmojiOpen(false);
+    setEffectOpen(false);
+    setEffect(null);
   };
 
   // Insert an emoji at the caret (editor keeps focus via mousedown preventDefault).
@@ -295,7 +301,22 @@ export function ConversationPanel() {
                   onClick={() => canAct && setMenuFor((g) => (g === m.guid ? null : m.guid!))}
                   title={canAct ? "Tap to react or reply" : undefined}
                 >
-                  {m.text}
+                  {effectFor(m.effect)?.name === "invisible-ink" && !revealed.has(m.guid ?? m.localId ?? String(i)) ? (
+                    <span
+                      className="inkhide"
+                      role="button"
+                      tabIndex={0}
+                      aria-label="Invisible ink — tap to reveal"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setRevealed((r) => new Set(r).add(m.guid ?? m.localId ?? String(i)));
+                      }}
+                    >
+                      {m.text}
+                    </span>
+                  ) : (
+                    m.text
+                  )}
                   {m.attachments?.map((a, j) => {
                     const stop = (e: MouseEvent) => e.stopPropagation(); // don't toggle the tapback menu
                     if (a.mime.startsWith("image/"))
@@ -314,6 +335,11 @@ export function ConversationPanel() {
                   })}
                   {m.reactions?.length ? <span className="tapbacks">{m.reactions.join("")}</span> : null}
                 </div>
+                {effectFor(m.effect) && (
+                  <div className={"fxnote " + side}>
+                    sent with {effectFor(m.effect)!.label} {effectFor(m.effect)!.emoji}
+                  </div>
+                )}
                 {menuFor === m.guid && canAct && (
                   <div className={"msgactions " + side}>
                     {REACTIONS.map((r) => (
@@ -346,6 +372,38 @@ export function ConversationPanel() {
                   {e}
                 </button>
               ))}
+            </div>
+          )}
+          {effectOpen && (
+            <div className="effectpanel" role="dialog" aria-label="Send with an effect">
+              {(["bubble", "screen"] as const).map((kind) => (
+                <div key={kind} className="fxgroup">
+                  <div className="fxhead">{kind === "bubble" ? "Bubble" : "Screen"}</div>
+                  <div className="chips">
+                    {EFFECTS.filter((e) => e.kind === kind).map((e) => (
+                      <button
+                        key={e.name}
+                        type="button"
+                        className="chip"
+                        aria-pressed={effect === e.name}
+                        onMouseDown={(ev) => ev.preventDefault()}
+                        onClick={() => { setEffect(e.name); setEffectOpen(false); }}
+                      >
+                        {e.emoji} {e.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+          {effect && (
+            <div className="replyctx effectpill">
+              <span className="rlabel">Sending with</span>
+              <span className="rtext">{effectFor(effect)?.label} {effectFor(effect)?.emoji}</span>
+              <button onClick={() => setEffect(null)} aria-label="Send without an effect">
+                ✕
+              </button>
             </div>
           )}
           {replyTo && (
@@ -382,6 +440,17 @@ export function ConversationPanel() {
               onClick={() => setEmojiOpen((o) => !o)}
             >
               😊
+            </button>
+            <button
+              type="button"
+              className={"fmt effectbtn" + (effectOpen || effect ? " on" : "")}
+              title="Send with an effect"
+              aria-label="Send with an effect"
+              aria-pressed={effectOpen}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => { setEffectOpen((o) => !o); setEmojiOpen(false); }}
+            >
+              ✨
             </button>
             {/* A <label> wrapping the input opens the picker natively. iPhone (esp. a
                 home-screen app) can ignore a script-triggered click on a hidden input. */}

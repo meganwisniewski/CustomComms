@@ -79,7 +79,7 @@ interface AppState {
   loadData: () => Promise<void>;
   loadHealth: () => Promise<void>;
   loadThread: (id: string) => Promise<void>;
-  sendMessage: (id: string, text: string, replyTo?: string, rich?: string) => Promise<void>;
+  sendMessage: (id: string, text: string, replyTo?: string, rich?: string, effect?: string) => Promise<void>;
   sendAttachment: (id: string, file: File) => Promise<void>;
   retrySend: (id: string, localId: string) => Promise<void>;
   startConversation: (address: string, message: string) => Promise<string | null>;
@@ -324,13 +324,13 @@ export const useStore = create<AppState>()(
         }
       },
 
-      sendMessage: async (id, text, replyTo, rich) => {
+      sendMessage: async (id, text, replyTo, rich, effect) => {
         const t = text.trim();
         if (!t) return;
         const lid = newLocalId();
         // Optimistic append; the next poll reconciles with the real message.
         set((s) => ({
-          contacts: appendMsg(s.contacts, id, { localId: lid, from: "me", text: t, time: "Today", pending: "sending" }),
+          contacts: appendMsg(s.contacts, id, { localId: lid, from: "me", text: t, time: "Today", pending: "sending", effect }),
         }));
         try {
           // iMessage delivers the plain `body`; `rich` (Markdown) rides along for
@@ -338,6 +338,7 @@ export const useStore = create<AppState>()(
           const opts: Record<string, unknown> = {};
           if (replyTo) opts.reply_to = replyTo;
           if (rich && rich !== t) opts.rich = rich;
+          if (effect) opts.effect = effect;
           await hub.send(id, t, opts);
           // queued OK — clear the spinner; the next poll swaps in the real message.
           set((s) => ({ contacts: patchMsg(s.contacts, id, lid, { pending: undefined }) }));
@@ -380,7 +381,7 @@ export const useStore = create<AppState>()(
             set((s) => ({ contacts: patchMsg(s.contacts, id, localId, { pending: undefined }) }));
             get().loadThread(id);
           } else {
-            await hub.send(id, msg.text);
+            await hub.send(id, msg.text, msg.effect ? { effect: msg.effect } : {});
             set((s) => ({ contacts: patchMsg(s.contacts, id, localId, { pending: undefined }) }));
           }
         } catch {

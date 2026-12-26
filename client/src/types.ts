@@ -19,6 +19,8 @@ export interface Message {
   /** iMessage delivery state (on your sent messages, from BlueBubbles). */
   delivered?: boolean;
   read?: boolean;
+  /** iMessage bubble/screen effect: Apple id on received messages, or a name on an optimistic send. */
+  effect?: string;
   /** Local-only id + state for an optimistic send not yet confirmed by the hub. */
   localId?: string;
   pending?: "sending" | "failed";

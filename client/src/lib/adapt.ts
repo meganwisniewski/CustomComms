@@ -107,6 +107,7 @@ export function hubThreadToMessages(msgs: HubMessage[]): Message[] {
       read: m.read,
       sender: m.sender,
     };
+    if (m.effect) msg.effect = m.effect;
     const atts = (m.attachments ?? []).filter((a) => a.guid);
     if (atts.length) {
       msg.attachments = atts.map((a) => ({

@@ -329,6 +329,17 @@ img { max-width: 100%; }
   input, textarea, select, .editor, .ncinput, .lanesearch, .sugsteer, .addcat input { font-size: 16px; }
 }
 
+/* ---- message effects (no full-screen animation: calm by design) ---- */
+.effectpanel { position: absolute; bottom: calc(100% - 2px); left: 12px; right: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow-lift); padding: 10px; z-index: 20; display: flex; flex-direction: column; gap: 8px; max-height: 260px; overflow-y: auto; }
+.fxhead { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); margin-bottom: 5px; }
+.fmt.effectbtn { font-size: 14px; }
+.fmt.effectbtn.on { border-color: var(--accent); background: var(--accent-soft); }
+.fxnote { font-size: 11px; color: var(--faint); margin: -3px 6px 3px; }
+.fxnote.me { align-self: flex-end; }
+.fxnote.them { align-self: flex-start; }
+.inkhide { filter: blur(6px); cursor: pointer; user-select: none; }
+:root[data-calm="on"] .inkhide { filter: blur(6px); }
+
 /* ---- quick-action chips (set aside without losing anything) ---- */
 .quickchips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center; }
 .pchips { padding: 8px 14px; border-bottom: 1px solid var(--border); }
