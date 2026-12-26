@@ -69,14 +69,6 @@ function Tile({ c, group, groups }: { c: Contact; group: string; groups: string[
           <div className="nm">{c.name}</div>
         </div>
         {c.unread && <span className="unread" />}
-        <button
-          className="tilemove"
-          aria-label={`Move ${c.name} to another category`}
-          title="Move to another category"
-          onClick={(e) => { e.stopPropagation(); setMoving(true); }}
-        >
-          ⇄
-        </button>
       </div>
       {moving && <MoveSheet c={c} groups={groups} current={group} onClose={() => setMoving(false)} />}
       <div
@@ -94,6 +86,14 @@ function Tile({ c, group, groups }: { c: Contact; group: string; groups: string[
       </div>
       <div className="lastline">
         <span className="arw">{ll.arrow}</span> {ll.text} <span className="t">· {ll.t}</span>
+        <button
+          className="tilemove"
+          aria-label={`Move ${c.name} to another category`}
+          title="Move to another category"
+          onClick={(e) => { e.stopPropagation(); setMoving(true); }}
+        >
+          ⇄
+        </button>
       </div>
     </div>
   );
